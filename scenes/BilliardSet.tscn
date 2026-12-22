@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/meja_biliar.glb" id="1_table"]
+[ext_resource type="PackedScene" path="res://assets/models/stik_cue.glb" id="2_cue"]
+
+[node name="BilliardSet" type="Node3D"]
+
+[node name="Table" parent="." instance=ExtResource("1_table")]
+
+[node name="Cue" parent="." instance=ExtResource("2_cue")]
+position = Vector3(0.72, 0.8017, -0.14)
+rotation = Vector3(0, 0.2, -0.0067)

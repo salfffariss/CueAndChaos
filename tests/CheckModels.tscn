@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/CheckModels.cs" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/rooms/TrainingRoom.tscn" id="2_room"]
+
+[node name="CheckModels" type="Node"]
+script = ExtResource("1_test")
+
+[node name="TrainingRoom" parent="." instance=ExtResource("2_room")]

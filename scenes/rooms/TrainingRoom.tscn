@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/BilliardSet.tscn" id="cnc_aset"]
+
 [sub_resource type="StandardMaterial3D" id="Timber"]
 albedo_color = Color(0.580392, 0.368627, 0.25098, 1)
 roughness = 0.82
@@ -467,6 +469,7 @@ mesh = SubResource("Box_11_0p005_0p014_GridInk")
 [node name="TableAnchor" type="Node3D" parent="."]
 
 [node name="ScaleBlock" type="Node3D" parent="TableAnchor"]
+visible = false
 
 [node name="Apron" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
 position = Vector3(0, 0.684, 0)
@@ -584,3 +587,5 @@ position = Vector3(-3.1, 2.98, -1.45)
 light_color = Color(1.0, 0.952941, 0.901961, 1)
 light_energy = 1.85
 omni_range = 8
+
+[node name="BilliardSet" parent="TableAnchor" instance=ExtResource("cnc_aset")]
