@@ -1,0 +1,586 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Timber"]
+albedo_color = Color(0.580392, 0.368627, 0.25098, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.894118, 0.682353, 0.356863, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Walnut"]
+albedo_color = Color(0.313725, 0.192157, 0.160784, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Pine"]
+albedo_color = Color(0.070588, 0.290196, 0.286275, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Trim"]
+albedo_color = Color(0.066667, 0.192157, 0.215686, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Felt"]
+albedo_color = Color(0.054902, 0.443137, 0.333333, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Floor"]
+albedo_color = Color(0.643137, 0.447059, 0.333333, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Plaster"]
+albedo_color = Color(0.92549, 0.811765, 0.647059, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="GridInk"]
+albedo_color = Color(0.505882, 0.32549, 0.219608, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="WarmLight"]
+albedo_color = Color(1.0, 0.913725, 0.686275, 1)
+roughness = 0.82
+emission_enabled = true
+emission = Color(1.0, 0.913725, 0.686275, 1)
+emission_energy_multiplier = 2.1
+
+[sub_resource type="BoxMesh" id="Box_11_0p16_9_Floor"]
+material = SubResource("Floor")
+size = Vector3(11, 0.16, 9)
+
+[sub_resource type="BoxMesh" id="Box_11p24_2p62_0p12_Pine"]
+material = SubResource("Pine")
+size = Vector3(11.24, 2.62, 0.12)
+
+[sub_resource type="BoxMesh" id="Box_11p24_1p04_0p12_Trim"]
+material = SubResource("Trim")
+size = Vector3(11.24, 1.04, 0.12)
+
+[sub_resource type="BoxMesh" id="Box_11p278_0p032_0p158_Brass"]
+material = SubResource("Brass")
+size = Vector3(11.278, 0.032, 0.158)
+
+[sub_resource type="BoxMesh" id="Box_11p295_0p065_0p175_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(11.295, 0.065, 0.175)
+
+[sub_resource type="BoxMesh" id="Box_11p28_0p124_0p16_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(11.28, 0.124, 0.16)
+
+[sub_resource type="BoxMesh" id="Box_11p24_2p62_0p12_Plaster"]
+material = SubResource("Plaster")
+size = Vector3(11.24, 2.62, 0.12)
+
+[sub_resource type="BoxMesh" id="Box_0p12_2p62_9_Plaster"]
+material = SubResource("Plaster")
+size = Vector3(0.12, 2.62, 9)
+
+[sub_resource type="BoxMesh" id="Box_0p12_1p04_9_Trim"]
+material = SubResource("Trim")
+size = Vector3(0.12, 1.04, 9)
+
+[sub_resource type="BoxMesh" id="Box_0p158_0p032_9p038_Brass"]
+material = SubResource("Brass")
+size = Vector3(0.158, 0.032, 9.038)
+
+[sub_resource type="BoxMesh" id="Box_0p175_0p065_9p055_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(0.175, 0.065, 9.055)
+
+[sub_resource type="BoxMesh" id="Box_0p16_0p124_9p04_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(0.16, 0.124, 9.04)
+
+[sub_resource type="BoxMesh" id="Box_0p12_2p62_3p6_Plaster"]
+material = SubResource("Plaster")
+size = Vector3(0.12, 2.62, 3.6)
+
+[sub_resource type="BoxMesh" id="Box_0p12_1p04_3p6_Trim"]
+material = SubResource("Trim")
+size = Vector3(0.12, 1.04, 3.6)
+
+[sub_resource type="BoxMesh" id="Box_0p158_0p032_3p638_Brass"]
+material = SubResource("Brass")
+size = Vector3(0.158, 0.032, 3.638)
+
+[sub_resource type="BoxMesh" id="Box_0p175_0p065_3p655_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(0.175, 0.065, 3.655)
+
+[sub_resource type="BoxMesh" id="Box_0p16_0p124_3p64_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(0.16, 0.124, 3.64)
+
+[sub_resource type="BoxMesh" id="Box_0p12_1p2_1p8_Trim"]
+material = SubResource("Trim")
+size = Vector3(0.12, 1.2, 1.8)
+
+[sub_resource type="BoxMesh" id="Box_0p18_2p44_0p12_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(0.18, 2.44, 0.12)
+
+[sub_resource type="BoxMesh" id="Box_4p1_1p1_0p09_Brass"]
+material = SubResource("Brass")
+size = Vector3(4.1, 1.1, 0.09)
+
+[sub_resource type="BoxMesh" id="Box_4p033_1p033_0p048_Trim"]
+material = SubResource("Trim")
+size = Vector3(4.033, 1.033, 0.048)
+
+[sub_resource type="BoxMesh" id="Box_0p052_2p62_0p06_Trim"]
+material = SubResource("Trim")
+size = Vector3(0.052, 2.62, 0.06)
+
+[sub_resource type="BoxMesh" id="Box_0p107_0p59_0p117_WarmLight"]
+material = SubResource("WarmLight")
+size = Vector3(0.107, 0.59, 0.117)
+
+[sub_resource type="BoxMesh" id="Box_0p014_0p005_9_GridInk"]
+material = SubResource("GridInk")
+size = Vector3(0.014, 0.005, 9)
+
+[sub_resource type="BoxMesh" id="Box_11_0p005_0p014_GridInk"]
+material = SubResource("GridInk")
+size = Vector3(11, 0.005, 0.014)
+
+[sub_resource type="BoxMesh" id="Box_2p46_0p233_1p36_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(2.46, 0.233, 1.36)
+
+[sub_resource type="BoxMesh" id="Box_2p489_0p015_1p385_Brass"]
+material = SubResource("Brass")
+size = Vector3(2.489, 0.015, 1.385)
+
+[sub_resource type="BoxMesh" id="Box_2p5_0p056_1p4_Timber"]
+material = SubResource("Timber")
+size = Vector3(2.5, 0.056, 1.4)
+
+[sub_resource type="BoxMesh" id="Box_2p3_0p014_1p2_Felt"]
+material = SubResource("Felt")
+size = Vector3(2.3, 0.014, 1.2)
+
+[sub_resource type="BoxMesh" id="Box_0p17_0p58_0p17_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(0.17, 0.58, 0.17)
+
+[sub_resource type="BoxMesh" id="Box_0p177_0p092_0p177_Brass"]
+material = SubResource("Brass")
+size = Vector3(0.177, 0.092, 0.177)
+
+[sub_resource type="CylinderMesh" id="LampShade"]
+material = SubResource("Pine")
+top_radius = 0.1
+bottom_radius = 0.286
+height = 0.292
+radial_segments = 24
+
+[sub_resource type="CylinderMesh" id="Diffuser"]
+material = SubResource("WarmLight")
+top_radius = 0.26
+bottom_radius = 0.26
+height = 0.013
+
+[sub_resource type="BoxMesh" id="Box_1p93_0p048_0p048_Walnut"]
+material = SubResource("Walnut")
+size = Vector3(1.93, 0.048, 0.048)
+
+[sub_resource type="BoxMesh" id="Box_0p024_0p385_0p024_Brass"]
+material = SubResource("Brass")
+size = Vector3(0.024, 0.385, 0.024)
+
+[node name="TrainingRoom" type="Node3D"]
+
+[node name="Envelope" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="Envelope"]
+position = Vector3(0, -0.08, 0)
+mesh = SubResource("Box_11_0p16_9_Floor")
+
+[node name="North" type="Node3D" parent="Envelope"]
+
+[node name="Wall" type="MeshInstance3D" parent="Envelope/North"]
+position = Vector3(0, 2.34, -4.56)
+mesh = SubResource("Box_11p24_2p62_0p12_Pine")
+
+[node name="Base" type="MeshInstance3D" parent="Envelope/North"]
+position = Vector3(0, 0.52, -4.56)
+mesh = SubResource("Box_11p24_1p04_0p12_Trim")
+
+[node name="Cap" type="MeshInstance3D" parent="Envelope/North"]
+position = Vector3(0, 1.045, -4.56)
+mesh = SubResource("Box_11p278_0p032_0p158_Brass")
+
+[node name="Rail" type="MeshInstance3D" parent="Envelope/North"]
+position = Vector3(0, 1.005, -4.56)
+mesh = SubResource("Box_11p295_0p065_0p175_Walnut")
+
+[node name="Skirt" type="MeshInstance3D" parent="Envelope/North"]
+position = Vector3(0, 0.062, -4.56)
+mesh = SubResource("Box_11p28_0p124_0p16_Walnut")
+
+[node name="South" type="Node3D" parent="Envelope"]
+
+[node name="Wall" type="MeshInstance3D" parent="Envelope/South"]
+position = Vector3(0, 2.34, 4.56)
+mesh = SubResource("Box_11p24_2p62_0p12_Plaster")
+
+[node name="Base" type="MeshInstance3D" parent="Envelope/South"]
+position = Vector3(0, 0.52, 4.56)
+mesh = SubResource("Box_11p24_1p04_0p12_Trim")
+
+[node name="Cap" type="MeshInstance3D" parent="Envelope/South"]
+position = Vector3(0, 1.045, 4.56)
+mesh = SubResource("Box_11p278_0p032_0p158_Brass")
+
+[node name="Rail" type="MeshInstance3D" parent="Envelope/South"]
+position = Vector3(0, 1.005, 4.56)
+mesh = SubResource("Box_11p295_0p065_0p175_Walnut")
+
+[node name="Skirt" type="MeshInstance3D" parent="Envelope/South"]
+position = Vector3(0, 0.062, 4.56)
+mesh = SubResource("Box_11p28_0p124_0p16_Walnut")
+
+[node name="West" type="Node3D" parent="Envelope"]
+
+[node name="Wall" type="MeshInstance3D" parent="Envelope/West"]
+position = Vector3(-5.56, 2.34, 0)
+mesh = SubResource("Box_0p12_2p62_9_Plaster")
+
+[node name="Base" type="MeshInstance3D" parent="Envelope/West"]
+position = Vector3(-5.56, 0.52, 0)
+mesh = SubResource("Box_0p12_1p04_9_Trim")
+
+[node name="Cap" type="MeshInstance3D" parent="Envelope/West"]
+position = Vector3(-5.56, 1.045, 0)
+mesh = SubResource("Box_0p158_0p032_9p038_Brass")
+
+[node name="Rail" type="MeshInstance3D" parent="Envelope/West"]
+position = Vector3(-5.56, 1.005, 0)
+mesh = SubResource("Box_0p175_0p065_9p055_Walnut")
+
+[node name="Skirt" type="MeshInstance3D" parent="Envelope/West"]
+position = Vector3(-5.56, 0.062, 0)
+mesh = SubResource("Box_0p16_0p124_9p04_Walnut")
+
+[node name="EastNorth" type="Node3D" parent="Envelope"]
+
+[node name="Wall" type="MeshInstance3D" parent="Envelope/EastNorth"]
+position = Vector3(5.56, 2.34, -2.7)
+mesh = SubResource("Box_0p12_2p62_3p6_Plaster")
+
+[node name="Base" type="MeshInstance3D" parent="Envelope/EastNorth"]
+position = Vector3(5.56, 0.52, -2.7)
+mesh = SubResource("Box_0p12_1p04_3p6_Trim")
+
+[node name="Cap" type="MeshInstance3D" parent="Envelope/EastNorth"]
+position = Vector3(5.56, 1.045, -2.7)
+mesh = SubResource("Box_0p158_0p032_3p638_Brass")
+
+[node name="Rail" type="MeshInstance3D" parent="Envelope/EastNorth"]
+position = Vector3(5.56, 1.005, -2.7)
+mesh = SubResource("Box_0p175_0p065_3p655_Walnut")
+
+[node name="Skirt" type="MeshInstance3D" parent="Envelope/EastNorth"]
+position = Vector3(5.56, 0.062, -2.7)
+mesh = SubResource("Box_0p16_0p124_3p64_Walnut")
+
+[node name="EastSouth" type="Node3D" parent="Envelope"]
+
+[node name="Wall" type="MeshInstance3D" parent="Envelope/EastSouth"]
+position = Vector3(5.56, 2.34, 2.7)
+mesh = SubResource("Box_0p12_2p62_3p6_Plaster")
+
+[node name="Base" type="MeshInstance3D" parent="Envelope/EastSouth"]
+position = Vector3(5.56, 0.52, 2.7)
+mesh = SubResource("Box_0p12_1p04_3p6_Trim")
+
+[node name="Cap" type="MeshInstance3D" parent="Envelope/EastSouth"]
+position = Vector3(5.56, 1.045, 2.7)
+mesh = SubResource("Box_0p158_0p032_3p638_Brass")
+
+[node name="Rail" type="MeshInstance3D" parent="Envelope/EastSouth"]
+position = Vector3(5.56, 1.005, 2.7)
+mesh = SubResource("Box_0p175_0p065_3p655_Walnut")
+
+[node name="Skirt" type="MeshInstance3D" parent="Envelope/EastSouth"]
+position = Vector3(5.56, 0.062, 2.7)
+mesh = SubResource("Box_0p16_0p124_3p64_Walnut")
+
+[node name="Lintel" type="MeshInstance3D" parent="Envelope"]
+position = Vector3(5.56, 3.05, 0)
+mesh = SubResource("Box_0p12_1p2_1p8_Trim")
+
+[node name="DoorPost0" type="MeshInstance3D" parent="Envelope"]
+position = Vector3(5.52, 1.22, -0.93)
+mesh = SubResource("Box_0p18_2p44_0p12_Walnut")
+
+[node name="DoorPost1" type="MeshInstance3D" parent="Envelope"]
+position = Vector3(5.52, 1.22, 0.93)
+mesh = SubResource("Box_0p18_2p44_0p12_Walnut")
+
+[node name="Sign" type="Node3D" parent="."]
+
+[node name="Frame" type="MeshInstance3D" parent="Sign"]
+position = Vector3(0, 2.2, -4.454)
+mesh = SubResource("Box_4p1_1p1_0p09_Brass")
+
+[node name="Face" type="MeshInstance3D" parent="Sign"]
+position = Vector3(0, 2.2, -4.39)
+mesh = SubResource("Box_4p033_1p033_0p048_Trim")
+
+[node name="Name" type="Label3D" parent="Sign"]
+position = Vector3(0, 2.29, -4.36)
+font_size = 116
+pixel_size = 0.0037
+text = "CUE  &  CHAOS"
+modulate = Color(1.0, 0.929412, 0.772549, 1)
+outline_size = 0
+shaded = false
+
+[node name="Room" type="Label3D" parent="Sign"]
+position = Vector3(0, 1.926, -4.358)
+font_size = 86
+pixel_size = 0.002
+text = "0 1     /     K A F E   K L A S I K"
+modulate = Color(1.0, 0.796078, 0.454902, 1)
+outline_size = 0
+
+[node name="Strip0" type="MeshInstance3D" parent="Sign"]
+position = Vector3(-4, 2.34, -4.47)
+mesh = SubResource("Box_0p052_2p62_0p06_Trim")
+
+[node name="Strip1" type="MeshInstance3D" parent="Sign"]
+position = Vector3(-2.8, 2.34, -4.47)
+mesh = SubResource("Box_0p052_2p62_0p06_Trim")
+
+[node name="Strip2" type="MeshInstance3D" parent="Sign"]
+position = Vector3(2.8, 2.34, -4.47)
+mesh = SubResource("Box_0p052_2p62_0p06_Trim")
+
+[node name="Strip3" type="MeshInstance3D" parent="Sign"]
+position = Vector3(4, 2.34, -4.47)
+mesh = SubResource("Box_0p052_2p62_0p06_Trim")
+
+[node name="Sconce0" type="MeshInstance3D" parent="Sign"]
+position = Vector3(-2.8, 2.13, -4.37)
+mesh = SubResource("Box_0p107_0p59_0p117_WarmLight")
+
+[node name="Glow0" type="OmniLight3D" parent="Sign"]
+position = Vector3(-2.8, 2.2, -4.06)
+light_color = Color(1.0, 0.835294, 0.572549, 1)
+light_energy = 1.3
+omni_range = 2.55
+
+[node name="Sconce1" type="MeshInstance3D" parent="Sign"]
+position = Vector3(2.8, 2.13, -4.37)
+mesh = SubResource("Box_0p107_0p59_0p117_WarmLight")
+
+[node name="Glow1" type="OmniLight3D" parent="Sign"]
+position = Vector3(2.8, 2.2, -4.06)
+light_color = Color(1.0, 0.835294, 0.572549, 1)
+light_energy = 1.3
+omni_range = 2.55
+
+[node name="Grid" type="Node3D" parent="."]
+visible = false
+
+[node name="X0" type="MeshInstance3D" parent="Grid"]
+position = Vector3(-5, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X1" type="MeshInstance3D" parent="Grid"]
+position = Vector3(-4, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X2" type="MeshInstance3D" parent="Grid"]
+position = Vector3(-3, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X3" type="MeshInstance3D" parent="Grid"]
+position = Vector3(-2, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X4" type="MeshInstance3D" parent="Grid"]
+position = Vector3(-1, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X5" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X6" type="MeshInstance3D" parent="Grid"]
+position = Vector3(1, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X7" type="MeshInstance3D" parent="Grid"]
+position = Vector3(2, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X8" type="MeshInstance3D" parent="Grid"]
+position = Vector3(3, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X9" type="MeshInstance3D" parent="Grid"]
+position = Vector3(4, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="X10" type="MeshInstance3D" parent="Grid"]
+position = Vector3(5, 0.003, 0)
+mesh = SubResource("Box_0p014_0p005_9_GridInk")
+
+[node name="Z0" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, -4)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z1" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, -3)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z2" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, -2)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z3" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, -1)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z4" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, 0)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z5" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, 1)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z6" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, 2)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z7" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, 3)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="Z8" type="MeshInstance3D" parent="Grid"]
+position = Vector3(0, 0.003, 4)
+mesh = SubResource("Box_11_0p005_0p014_GridInk")
+
+[node name="TableAnchor" type="Node3D" parent="."]
+
+[node name="ScaleBlock" type="Node3D" parent="TableAnchor"]
+
+[node name="Apron" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(0, 0.684, 0)
+mesh = SubResource("Box_2p46_0p233_1p36_Walnut")
+
+[node name="Edge" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(0, 0.774, 0)
+mesh = SubResource("Box_2p489_0p015_1p385_Brass")
+
+[node name="Top" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(0, 0.821, 0)
+mesh = SubResource("Box_2p5_0p056_1p4_Timber")
+
+[node name="Cloth" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(0, 0.843, 0)
+mesh = SubResource("Box_2p3_0p014_1p2_Felt")
+
+[node name="Leg0" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(-1.01, 0.29, -0.465)
+mesh = SubResource("Box_0p17_0p58_0p17_Walnut")
+
+[node name="Foot0" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(-1.01, 0.046, -0.465)
+mesh = SubResource("Box_0p177_0p092_0p177_Brass")
+
+[node name="Leg1" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(-1.01, 0.29, 0.465)
+mesh = SubResource("Box_0p17_0p58_0p17_Walnut")
+
+[node name="Foot1" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(-1.01, 0.046, 0.465)
+mesh = SubResource("Box_0p177_0p092_0p177_Brass")
+
+[node name="Leg2" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(1.01, 0.29, -0.465)
+mesh = SubResource("Box_0p17_0p58_0p17_Walnut")
+
+[node name="Foot2" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(1.01, 0.046, -0.465)
+mesh = SubResource("Box_0p177_0p092_0p177_Brass")
+
+[node name="Leg3" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(1.01, 0.29, 0.465)
+mesh = SubResource("Box_0p17_0p58_0p17_Walnut")
+
+[node name="Foot3" type="MeshInstance3D" parent="TableAnchor/ScaleBlock"]
+position = Vector3(1.01, 0.046, 0.465)
+mesh = SubResource("Box_0p177_0p092_0p177_Brass")
+
+[node name="Pendants" type="Node3D" parent="."]
+position = Vector3(0, 0.19, 0)
+
+[node name="Beam" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(0, 2.737, 0)
+mesh = SubResource("Box_1p93_0p048_0p048_Walnut")
+
+[node name="Rod0" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(-0.72, 2.545, 0)
+mesh = SubResource("Box_0p024_0p385_0p024_Brass")
+
+[node name="Shade0" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(-0.72, 2.283, 0)
+mesh = SubResource("LampShade")
+
+[node name="Bulb0" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(-0.72, 2.134, 0)
+mesh = SubResource("Diffuser")
+
+[node name="Rod1" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(0, 2.545, 0)
+mesh = SubResource("Box_0p024_0p385_0p024_Brass")
+
+[node name="Shade1" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(0, 2.283, 0)
+mesh = SubResource("LampShade")
+
+[node name="Bulb1" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(0, 2.134, 0)
+mesh = SubResource("Diffuser")
+
+[node name="Rod2" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(0.72, 2.545, 0)
+mesh = SubResource("Box_0p024_0p385_0p024_Brass")
+
+[node name="Shade2" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(0.72, 2.283, 0)
+mesh = SubResource("LampShade")
+
+[node name="Bulb2" type="MeshInstance3D" parent="Pendants"]
+position = Vector3(0.72, 2.134, 0)
+mesh = SubResource("Diffuser")
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="TableLight" type="SpotLight3D" parent="Lights"]
+position = Vector3(0, 2.117, 0)
+rotation = Vector3(-1.570796, 0, 0)
+light_color = Color(1.0, 0.945098, 0.807843, 1)
+light_energy = 1.25
+spot_range = 4.35
+spot_angle = 63
+spot_angle_attenuation = 0.77
+shadow_enabled = true
+
+[node name="Key" type="OmniLight3D" parent="Lights"]
+position = Vector3(2.34, 3.5, 2.55)
+light_color = Color(1.0, 0.890196, 0.737255, 1)
+light_energy = 4.2
+omni_range = 10
+light_size = 0.18
+shadow_enabled = true
+
+[node name="Fill" type="OmniLight3D" parent="Lights"]
+position = Vector3(-3.1, 2.98, -1.45)
+light_color = Color(1.0, 0.952941, 0.901961, 1)
+light_energy = 1.85
+omni_range = 8
