@@ -29,3 +29,5 @@ Proyek menyertakan dua GLB pratinjau sehingga Blender tidak diperlukan untuk mem
 Jalankan `python assets_py/cek_aset.py` untuk memeriksa ukuran, bentuk segitiga, jumlah bantalan dan jalur jatuh vertikal di enam lubang. Pengujian ini hanya memakai pustaka standar Python.
 
 Sesudah build, jalankan `res://tests/CheckModels.tscn` dengan **F6** dari editor atau gunakan `BukaEditor.cmd --check` di Windows. Tes C# mengukur model yang diimpor, memeriksa material, titik asal dan visibilitas. Periksa keluaran `CNC | Impor A-01 A-02 OK`.
+
+Jalankan `res://tests/CheckViews.tscn` dengan **F6** untuk menguji pergantian kedua kamera dan menyimpan gambar ke `user://preview`. Tes ini memerlukan renderer aktif. [Alur pengujian GitHub Actions](.github/workflows/aset.yml) menyimpan hasil ekspor Blender serta gambar kedua kamera selama tujuh hari. Render di runner menggunakan mode Compatibility. Buka proyek secara lokal untuk memeriksa pencahayaan Forward+.

@@ -89,3 +89,20 @@ jobs:
           "$GODOT_EXE" --headless --path . --quit-after 10 2>&1 | tee "$RUNNER_TEMP/main.log"
           grep -F 'CNC | Main siap | C#' "$RUNNER_TEMP/main.log"
           if grep -q 'ERROR:' "$RUNNER_TEMP/main.log"; then exit 1; fi
+
+      - name: Periksa perspektif dan tampak atas di Godot
+        run: |
+          export CNC_PREVIEW_DIR="$RUNNER_TEMP/kamera"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s "-screen 0 1600x900x24" "$GODOT_EXE" --path . --audio-driver Dummy --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x720 --quit-after 120 res://tests/CheckViews.tscn 2>&1 | tee "$RUNNER_TEMP/views.log"
+          grep -F 'CNC | Dua kamera OK' "$RUNNER_TEMP/views.log"
+          test -s "$CNC_PREVIEW_DIR/perspektif.png"
+          test -s "$CNC_PREVIEW_DIR/tampak-atas.png"
+
+      - name: Simpan hasil render kedua kamera
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: CueAndChaos-Kamera
+          path: ${{ runner.temp }}/kamera/*.png
+          retention-days: 7
+          if-no-files-found: error
