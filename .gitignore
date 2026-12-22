@@ -1,0 +1,38 @@
+# Godot and C#
+.godot/
+.mono/
+bin/
+obj/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.tmp
+*.log
+*.pfx
+*.p12
+.env
+.env.*
+build/
+export_presets.cfg.bak
+export_credentials.cfg
+.DS_Store
+Thumbs.db
+
+# Blender, Python and local backups
+*.blend[0-9]*
+__pycache__/
+*.py[cod]
+.venv/
+assets_py/TrainingRoom.sebelum_aset.txt
+assets_py/*.blend
+/siapkan_aset.py
+/kirim_repo.py
+
+# Local handoff and coursework
+/dokumentasi.md
+/Bahan materi/
+*.docx
+*.pdf
+*.zip
