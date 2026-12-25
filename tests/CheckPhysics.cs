@@ -13,13 +13,23 @@ public partial class CheckPhysics : Node
 
     private static void Settle(TablePhysics t)
     {
-        for (int i = 0; i < 12 * 480 && t.Moving; i++)
+        // Twice the kinetic energy per mass, including solid-sphere rotation.
+        float energy = t.White.Velocity.LengthSquared();
+        for (int i = 0; i < 12 * TablePhysics.StepsPerSecond && t.Moving; i++)
         {
             t.Step();
+            float next = 0;
             foreach (var ball in t.Balls)
+            {
+                next += ball.Velocity.LengthSquared() + .4f * ball.Roll.LengthSquared();
+                Check(ball.Spin.IsNormalized(), "Putaran tidak valid");
                 Check(ball.Position.IsFinite() && Mathf.Abs(ball.Position.X) < 1.14f &&
                     Mathf.Abs(ball.Position.Y) < .60f, $"Bola {ball.Id} keluar meja di {ball.Position}");
+            }
+            Check(next <= energy + .00002f, "Energi kinetik bertambah");
+            energy = next;
         }
+        Check(energy == 0, "Masih ada putaran setelah berhenti");
         Check(!t.Moving, "Bola belum berhenti.");
         Check(t.Last.Potted.Count == t.Last.Potted.Distinct().Count(), "Pocket tercatat ganda.");
     }

@@ -191,8 +191,9 @@ public partial class TableHud : Control
     private void Message(string label)
     {
         float w = Width(label,16,true) + 42;
-        Plate((W-w)/2,24,w,42,Panel);
-        Text(label, W/2,44,16,Gold,true,true);
+        float y = Game.ShowStats ? H - 85 : 45;
+        Plate((W-w)/2,y-21,w,42,Panel);
+        Text(label, W/2,y-1,16,Gold,true,true);
     }
 
     private void Charge()
@@ -209,17 +210,98 @@ public partial class TableHud : Control
         Text($"{Game.Power * 100:0}%",x+39,y+227,16,Ivory,true,true);
     }
 
+    private void ShotStats()
+    {
+        var shot = Table.Last;
+        const float column = 116;
+        float x = (W - 5 * column) * .5f - 36;
+        Plate(x,18,5*column,57,Panel);
+        void Value(int index, string label, double value, string unit)
+        {
+            float left = x + column * index;
+            if (index > 0) DrawLine(new(left,29),new(left,64),Line);
+            string number = value.ToString(index == 0 ? "F3" : "F2", System.Globalization.CultureInfo.InvariantCulture)
+                .Replace('.', ',');
+            Text(label,left+column/2,33,11,Pale,true,true);
+            Text($"{number} {unit}",left+column/2,54,17,index == 1 ? Gold : Ivory,true,true);
+        }
+        Value(0,"LAJU AWAL",shot.InitialSpeed,"m/s");
+        Value(1,"LAJU PUTIH",Table.White.Velocity.Length(),"m/s");
+        Value(2,"JARAK PUTIH",shot.WhiteDistance,"m");
+        Value(3,"WAKTU PUTIH",shot.WhiteTime,"s");
+        Value(4,"TOTAL MEJA",shot.Elapsed,"s");
+    }
+
+    private bool _dragging;
+    private Rect2 Slider => new(W/2-232,H/2-10,464,32);
+
+    internal void EndAdjustment()
+    {
+        _dragging = false;
+        Game.Sensitivity.Save();
+    }
+
+    internal void AdjustSensitivity(InputEvent input)
+    {
+        var setting = Game.Sensitivity;
+        if (input.IsActionPressed("move_left")) setting.Adjust(setting.Percent - AimSettings.Step);
+        else if (input.IsActionPressed("move_right")) setting.Adjust(setting.Percent + AimSettings.Step);
+        else if (input is InputEventKey { Keycode: Key.Home, Pressed: true }) setting.Adjust(AimSettings.Default);
+        else if (input is InputEventMouse mouse)
+        {
+            if (mouse is InputEventMouseButton { ButtonIndex: MouseButton.Left } click)
+            {
+                if (!click.Pressed) { EndAdjustment(); return; }
+                _dragging = Slider.Grow(8).HasPoint(mouse.Position);
+            }
+            if (!_dragging) return;
+            float ratio = (mouse.Position.X - Slider.Position.X) / Slider.Size.X;
+            setting.Adjust(Mathf.Lerp(AimSettings.Min, AimSettings.Max, ratio));
+        }
+    }
+
+    private void PausePanel()
+    {
+        float cx = W/2, cy = H/2;
+        var slider = Slider;
+        float left = slider.Position.X;
+        float right = slider.End.X;
+        float y = slider.GetCenter().Y;
+        float Point(int n) => left + slider.Size.X * Mathf.InverseLerp(AimSettings.Min, AimSettings.Max, n);
+        var setting = Game.Sensitivity;
+        float handle = Point(setting.Percent);
+        DrawRect(new Rect2(Vector2.Zero,Size), new Color("041617ac"));
+        Plate(cx-266,cy-165,532,330,Panel,12);
+        DrawRect(new(left,cy-130,6,22),Gold);
+        DrawRect(new(left+11,cy-130,6,22),Gold);
+        Text("Latihan dijeda",left+33,cy-120,26,Ivory,true);
+        DrawLine(new(left,cy-88),new(right,cy-88),Line);
+        Text("Sensitivitas bidikan",left,cy-60,19,Ivory,true);
+        Text("Gerak mouse di kamera stik dan tombol A / D",left,cy-35,15,Pale);
+        string percent = $"{setting.Percent}%";
+        Text(percent,right-Width(percent,25,true),cy-54,25,Gold,true);
+        DrawRect(new(left,y-3,slider.Size.X,6),Line);
+        DrawRect(new(left,y-3,handle-left,6),Gold);
+        DrawLine(new(Point(100),y-8),new(Point(100),y+8),Ivory,2);
+        DrawCircle(new(handle,y),_dragging ? 13 : 11,Gold,true,-1,true);
+        DrawCircle(new(handle,y),5,Ink,true,-1,true);
+        Text("25%",left,y+24,13,Pale);
+        Text("100%",Point(100),y+24,13,Pale,false,true);
+        Text("200%",right-Width("200%",13),y+24,13,Pale);
+        Text("Geser atau tekan ← →     ·     Home untuk kembali ke 100%",cx,cy+68,15,Ivory,false,true);
+        DrawLine(new(left,cy+96),new(right,cy+96),Line);
+        Text("Esc   Lanjutkan        R   Ulangi        Q   Keluar",cx,cy+128,17,Gold,true,true);
+    }
+
     public override void _Draw()
     {
         if (Game.Aiming) Guide();
         Numbers();
         Header();
+        if (Game.ShowStats) ShotStats();
         if (Game.Paused)
         {
-            DrawRect(new Rect2(Vector2.Zero,Size), new Color("041617ac"));
-            Plate(W/2-229,H/2-65,458,130,Panel,12);
-            Text("Latihan dijeda", W/2,H/2-21,29,Ivory,true,true);
-            Text("Esc   Lanjutkan      R   Ulangi      Q   Keluar", W/2,H/2+23,17,Gold,true,true);
+            PausePanel();
             return;
         }
         if (Game.Aiming)
@@ -243,14 +325,15 @@ public partial class TableHud : Control
         }
         else if (Game.State == Main.PlayState.Rolling)
         {
-            Controls(("TAB",Game.Top ? "Perspektif" : "Dari atas"),("ESC","Jeda"));
+            Controls(("TAB",Game.Top ? "Perspektif" : "Dari atas"),("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("ESC","Jeda"));
         }
         else
         {
             if (Game.Feedback.Length > 0) Message(Game.Feedback);
             Controls(("E","Bidik"),("TAB",Game.Top ? "Perspektif" : "Dari atas"),
                 (Table.FullRack ? "1" : "2",Table.FullRack ? "Tutorial" : "9-ball"),
-                ("R","Ulangi"),("ESC","Jeda"));
+                Game.CanMeasureOpening ? ("F4",$"Uji {Game.OpeningPower*100:0}%") : ("R","Ulangi"),
+                ("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("ESC","Jeda & kontrol"));
         }
     }
 }

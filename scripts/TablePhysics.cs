@@ -11,17 +11,22 @@ public sealed class TablePhysics
     public const float Diameter = 2 * Radius;
     public const float Bed = 0.795f;
     public const float CentreY = Bed + Radius;
-    public const float StepTime = 1f / 480f;
+    public const int StepsPerSecond = 480;
+    public const float StepTime = 1f / StepsPerSecond;
     public const float SinkTime = 0.24f;
     public const float FootSpot = 0.55f;
-    private const float StopSpeed = 0.014f;
+    // Centre strike on a level cloth. Constants, assumptions and measurements in docs/fisika.md.
+    public const float RollingDeceleration = .125f;  // m/s²
+    public const float SlidingDeceleration = .20f * 9.81f;
     private const float Restitution = 0.961f;
-    private const float CushionBounce = 0.79f;
+    private const float CushionBounce = 0.70f;
 
     public sealed class Ball
     {
         public readonly int Id;
         public Vector2 Position, Velocity;
+        // R * angular speed expressed in the table plane. Pure rolling iff Roll == Velocity.
+        internal Vector2 Roll;
         internal Vector2 Travel;
         public Quaternion Spin = Quaternion.Identity;
         public bool InPlay = true;
@@ -32,6 +37,11 @@ public sealed class TablePhysics
 
     public sealed class Shot
     {
+        public float InitialSpeed;
+        public double WhiteDistance;
+        internal int Steps, LastWhiteStep;
+        public double Elapsed => Steps / (double)StepsPerSecond;
+        public double WhiteTime => LastWhiteStep / (double)StepsPerSecond;
         public int Target;
         public int FirstContact;
         public readonly List<int> Potted = new();
@@ -155,7 +165,7 @@ public sealed class TablePhysics
         White.Position = point;
         White.InPlay = true;
         White.Falling = 0;
-        White.Velocity = Vector2.Zero;
+        White.Velocity = White.Roll = Vector2.Zero;
         return true;
     }
 
@@ -166,17 +176,69 @@ public sealed class TablePhysics
         float level = Mathf.Clamp(power, 0, 1);
         float speed = .44f + level * (2.35f + 2.56f * level);
         White.Velocity = direction.Normalized() * speed;
+        White.Roll = Vector2.Zero;
         Shots++;
-        Last = new Shot { Target = Target };
+        Last = new Shot { Target = Target, InitialSpeed = speed };
         Moving = true;
         Impact?.Invoke(Sound.Cue, speed);
         return true;
+    }
+
+    private static void Advance(Ball ball)
+    {
+        float dt = StepTime;
+        ball.Travel = Vector2.Zero;
+        Vector2 rotation = Vector2.Zero;
+        Vector2 slip = ball.Velocity - ball.Roll;
+        if (slip != Vector2.Zero)
+        {
+            // Kinetic friction acts on the bottom point. I = 2/5 m R², so a change
+            // dv at the centre changes Roll by -5/2 dv. Never overshoot zero slip.
+            float slideTime = slip.Length() / (3.5f * SlidingDeceleration);
+            float t = Math.Min(dt, slideTime);
+            var v = ball.Velocity;
+            var roll = ball.Roll;
+            if (t == slideTime)
+            {
+                ball.Velocity = ball.Roll = (5 * v + 2 * roll) / 7;
+            }
+            else
+            {
+                Vector2 dv = -slip * (t / (3.5f * slideTime));
+                ball.Velocity += dv;
+                ball.Roll -= 2.5f * dv;
+            }
+            ball.Travel = (v + ball.Velocity) * (.5f * t);
+            rotation = (roll + ball.Roll) * (.5f * t);
+            dt -= t;
+        }
+
+        if (dt > 0 && ball.Velocity != Vector2.Zero)
+        {
+            // The transition to rolling and the final stop can both fall inside a step.
+            var v = ball.Velocity;
+            float stopTime = v.Length() / RollingDeceleration;
+            float t = Math.Min(dt, stopTime);
+            ball.Velocity = ball.Roll = t >= stopTime ? Vector2.Zero : v * (1 - t / stopTime);
+            Vector2 travel = (v + ball.Velocity) * (.5f * t);
+            ball.Travel += travel;
+            rotation += travel;
+        }
+        ball.Position += ball.Travel;
+        float arc = rotation.Length();
+        if (arc > 0)
+        {
+            var axis = new Vector3(rotation.Y, 0, -rotation.X) / arc;
+            ball.Spin = (new Quaternion(axis, arc / Radius) * ball.Spin).Normalized();
+        }
     }
 
     // A maximum strength shot travels 11.2 mm per step, less than one fifth of a ball.
     public void Step()
     {
         if (!Moving) return;
+        var whiteStart = White.Position;
+        Last.Steps++;
         foreach (var ball in Balls)
         {
             if (!ball.InPlay)
@@ -184,18 +246,10 @@ public sealed class TablePhysics
                 ball.Falling = Math.Max(0, ball.Falling - StepTime);
                 continue;
             }
-            var velocity = ball.Velocity;
-            ball.Travel = velocity * StepTime;
-            float speed = velocity.Length();
-            if (speed == 0) continue;
-            var start = ball.Position;
-            ball.Position += ball.Travel;
-            var axis = new Vector3(velocity.Y, 0, -velocity.X) / speed;
-            ball.Spin = (new Quaternion(axis, speed * StepTime / Radius) * ball.Spin).Normalized();
-            if (ball.Id > 0 && start.X >= -FootSpot && ball.Position.X < -FootSpot)
+            float startX = ball.Position.X;
+            Advance(ball);
+            if (ball.Id > 0 && startX >= -FootSpot && ball.Position.X < -FootSpot)
                 Last.CrossedHeadString.Add(ball.Id);
-            float next = speed - (.335f + .20f * speed) * StepTime;
-            ball.Velocity = next <= StopSpeed ? Vector2.Zero : velocity * (next / speed);
             CheckPocket(ball);
         }
         // Iterate the impulses to transmit momentum through a tightly packed diamond.
@@ -213,11 +267,15 @@ public sealed class TablePhysics
             }
             if (!collision) break;
         }
+        // Sample the centre after contact corrections. Do not count the pocket animation.
+        float travel = whiteStart.DistanceTo(White.Position);
+        Last.WhiteDistance += travel;
+        if (travel > 0) Last.LastWhiteStep = Last.Steps;
         Moving = false;
         foreach (var ball in Balls)
         {
             if (ball.InPlay) CheckPocket(ball);
-            if (ball.Falling > 0 || ball.Velocity.LengthSquared() > 0) Moving = true;
+            if (ball.Falling > 0 || ball.Velocity != Vector2.Zero || ball.Roll != Vector2.Zero) Moving = true;
         }
     }
 
@@ -278,6 +336,9 @@ public sealed class TablePhysics
             float approach = -ball.Velocity.Dot(normal);
             if (approach <= 0) continue;
             ball.Velocity += normal * ((1 + CushionBounce) * approach);
+            // Stun approximation perpendicular to the cushion. The next slide
+            // leaves a rolling ball with 5/7 * .70 = .50 of its incident normal speed.
+            ball.Roll -= normal * ball.Roll.Dot(normal);
             ball.Travel = Vector2.Zero;
             Last.RailContacts.Add(ball.Id);
             if (Last.FirstContact > 0) Last.RailAfterContact = true;
@@ -311,7 +372,7 @@ public sealed class TablePhysics
         ball.InPlay = false;
         ball.Falling = SinkTime;
         ball.Pocket = centre;
-        ball.Velocity = Vector2.Zero;
+        ball.Velocity = ball.Roll = Vector2.Zero;
         Last.Potted.Add(ball.Id);
         Impact?.Invoke(Sound.Drop, 1f);
     }

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/MeasureRoll.cs" id="1_roll"]
+
+[node name="MeasureRoll" type="Node"]
+script = ExtResource("1_roll")

@@ -49,10 +49,78 @@ public partial class CheckPlay : Node
         Expect(!Table.Moving && _game.State != State.Stroke, "Pukulan belum selesai");
     }
 
+    private void CheckSensitivity()
+    {
+        // This test must not overwrite the player's preferences.
+        string path = $"user://controls-test-{Guid.NewGuid():N}.cfg";
+        var original = _game.Sensitivity;
+        try
+        {
+            _game.Sensitivity = new AimSettings(path);
+            Expect(_game.Sensitivity.Percent == 100, "Sensitivitas awal");
+            Tap(Key.E);
+            Send(new InputEventMouseMotion { ScreenRelative = new(100, 0) });
+            Expect(Mathf.IsEqualApprox(_game.Direction.Angle(), .25f), "Putaran mouse 100%");
+            Tap(Key.Escape);
+            Tap(Key.Left);
+            Expect(_game.Paused && _game.Sensitivity.Percent == 95, "Koreksi 5%");
+            Tap(Key.Home);
+            Expect(_game.Sensitivity.Percent == 100, "Default");
+            var rect = GetViewport().GetVisibleRect();
+            Vector2 Slider(float offset) => GetViewport().GetFinalTransform() * (rect.GetCenter() + new Vector2(offset, 6));
+            Click(true, Slider(232));
+            Expect(_game.Sensitivity.Percent == 200, "Maksimum slider");
+            Send(new InputEventMouseMotion { Position = Slider(-280), ButtonMask = MouseButtonMask.Left });
+            Expect(_game.Sensitivity.Percent == 25, "Minimum slider");
+            Send(new InputEventMouseMotion { Position = Slider(-166), ButtonMask = MouseButtonMask.Left });
+            Click(false, Slider(-166));
+            Tap(Key.Escape);
+            Expect(!_game.Paused && _game.State == State.Aim && Table.Shots == 0, "Geser tanpa memukul");
+            _game.Sensitivity = new AimSettings(path);
+            Expect(_game.Sensitivity.Percent == 50, "Simpan dan muat sensitivitas");
+            Send(new InputEventMouseMotion { ScreenRelative = new(100, 0) });
+            Expect(Mathf.IsEqualApprox(_game.Direction.Angle(), .375f), "Putaran mouse 50%");
+            Send(new InputEventMouseMotion { ScreenRelative = new(100, 0), ShiftPressed = true });
+            Expect(Mathf.IsEqualApprox(_game.Direction.Angle(), .3975f), "Shift halus 50%");
+            Input.ActionPress("move_right");
+            _game._PhysicsProcess(.1);
+            Input.ActionRelease("move_right");
+            Expect(Mathf.IsEqualApprox(_game.Direction.Angle(), .4475f), "Putaran tombol 50%");
+            Tap(Key.E);
+            Tap(Key.F3);
+            Expect(_game.ShowStats, "Pengukuran F3");
+            Tap(Key.F3);
+            Expect(!_game.ShowStats, "Sembunyikan pengukuran");
+        }
+        finally
+        {
+            _game.Sensitivity = original;
+            if (FileAccess.FileExists(path)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+        }
+    }
+
     private async Task Play()
     {
         await Frames(3);
         Expect(_game.State == State.Ready && Table.Remaining == 4, "Awal tutorial");
+        CheckSensitivity();
+        Tap(Key.F4);
+        Expect(_game.State == State.Ready, "Uji hanya saat pengukuran aktif");
+        Tap(Key.F3);
+        foreach (bool full in new[] { false, true })
+        {
+            Tap(full ? Key.Key2 : Key.Key1);
+            Tap(Key.F4);
+            Expect(_game.State == State.Stroke && _game.Power == (full ? 1f : .5f), "Daya uji");
+            await Finish();
+            Expect(Table.Last.FirstContact == 1 &&
+                   Mathf.IsEqualApprox(Table.Last.InitialSpeed, full ? 5.35f : 2.255f), "Uji pembuka");
+            Expect(Math.Abs(Table.Last.Elapsed - (full ? 5.95 : 4.69)) < .05, "Durasi pembuka");
+            Tap(Key.F4);
+            Expect(_game.State == State.Ready && Table.Shots == 1, "Uji hanya saat susunan baru");
+        }
+        Tap(Key.F3);
+        Tap(Key.Key1);
         Tap(Key.E);
         await Frames(1);
         Expect(_game.State == State.Aim, "E tidak masuk bidik");
@@ -82,8 +150,9 @@ public partial class CheckPlay : Node
         Click(false);
         Tap(Key.Escape);
         var atPause = Table.White.Position;
+        var clock = Table.Last.Elapsed;
         await Frames(10);
-        Expect(Table.White.Position == atPause && Table.Shots == 1 && _game.Paused, "Jeda fisika");
+        Expect(Table.White.Position == atPause && Table.Last.Elapsed == clock && Table.Shots == 1 && _game.Paused, "Jeda fisika");
         Tap(Key.Escape);
         await Finish();
         Expect(Table.Last.FirstContact == 1, "Target awal");
@@ -124,7 +193,7 @@ public partial class CheckPlay : Node
         Expect(Table.Last.FirstContact == 1 && Table.Shots == 1, "Break");
         Tap(Key.Key1);
         Expect(Table.Remaining == 4 && Table.Shots == 0, "Kembali ke tutorial");
-        GD.Print("CNC | Kontrol OK | E, klik, batal, jeda, Tab, pot 1, scratch, reset, break");
+        GD.Print("CNC | Kontrol OK | E, klik, batal, jeda, sensitivitas, F3/F4, Tab, pot 1, scratch, reset, break");
     }
 
     public override async void _Ready()

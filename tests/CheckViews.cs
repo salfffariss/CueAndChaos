@@ -39,6 +39,22 @@ public partial class CheckViews : Node
             Act(main, "interact");
             await Capture(main, true, Path.Combine(folder, "bidik-atas.png"));
             Act(main, "cancel_aim");
+            Act(main, "pause");
+            await Capture(main, true, Path.Combine(folder, "sensitivitas.png"));
+            Act(main, "pause");
+            using var stats = new InputEventKey { Keycode = Key.F3, Pressed = true };
+            main._UnhandledInput(stats);
+            if (!main.ShowStats) throw new InvalidOperationException("F3");
+            main.SetPhysicsProcess(false);
+            await Capture(main, true, Path.Combine(folder, "uji-awal.png"));
+            using var preset = new InputEventKey { Keycode = Key.F4, Pressed = true };
+            main._UnhandledInput(preset);
+            for (int i = 0; i < 50; i++) main._PhysicsProcess(1d / 60);
+            if (!main.Table.Moving) throw new InvalidOperationException("Pukulan uji");
+            await Capture(main, true, Path.Combine(folder, "pengukuran.png"));
+            for (int i = 0; i < 600 && main.Table.Moving; i++) main._PhysicsProcess(1d / 60);
+            if (main.Table.Moving) throw new InvalidOperationException("Uji belum selesai");
+            await Capture(main, true, Path.Combine(folder, "hasil-pukulan.png"));
             GD.Print("CNC | Dua kamera OK");
             GetTree().Quit(0);
         }

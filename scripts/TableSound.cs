@@ -46,6 +46,11 @@ public sealed class TableSound
         return new AudioStreamWav { Data = bytes, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = hz };
     }
 
+    public void Stop()
+    {
+        foreach (var player in _players) player.Stop();
+    }
+
     public void Play(TablePhysics.Sound type, float speed)
     {
         int index = (int)type;

@@ -93,11 +93,12 @@ jobs:
 
       - name: Uji fisika dan alur input latihan
         run: |
-          for scene in CheckPhysics CheckPlay; do
+          for scene in CheckPhysics MeasureRoll CheckPlay; do
             "$GODOT_EXE" --headless --path . --fixed-fps 60 --quit-after 2800 "res://tests/$scene.tscn" 2>&1 | tee "$RUNNER_TEMP/$scene.log"
             if grep -E 'ERROR:|instances were leaked' "$RUNNER_TEMP/$scene.log"; then exit 1; fi
           done
           grep -F 'CNC | Fisika OK' "$RUNNER_TEMP/CheckPhysics.log"
+          grep -F 'CNC | Pengukuran OK' "$RUNNER_TEMP/MeasureRoll.log"
           grep -F 'CNC | Kontrol OK' "$RUNNER_TEMP/CheckPlay.log"
 
       - name: Periksa perspektif dan tampak atas di Godot
@@ -111,6 +112,10 @@ jobs:
           test -s "$CNC_PREVIEW_DIR/tampak-atas.png"
           test -s "$CNC_PREVIEW_DIR/bidik.png"
           test -s "$CNC_PREVIEW_DIR/9-ball.png"
+          test -s "$CNC_PREVIEW_DIR/sensitivitas.png"
+          test -s "$CNC_PREVIEW_DIR/uji-awal.png"
+          test -s "$CNC_PREVIEW_DIR/pengukuran.png"
+          test -s "$CNC_PREVIEW_DIR/hasil-pukulan.png"
 
       - name: Simpan hasil render kedua kamera
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

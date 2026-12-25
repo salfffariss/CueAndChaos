@@ -9,6 +9,10 @@ public partial class Main : Node3D
 
     public readonly TablePhysics Table = new();
     public PlayState State { get; private set; }
+    internal AimSettings Sensitivity { get; set; } = null!;
+    public bool ShowStats { get; private set; }
+    public bool CanMeasureOpening => ShowStats && !Paused && State == PlayState.Ready && Table.Shots == 0;
+    public float OpeningPower => Table.FullRack ? 1f : .5f;
     public bool Paused { get; private set; }
     public bool Top => _overhead.Current;
     public bool Aiming => State is PlayState.Aim or PlayState.Charging or PlayState.Stroke;
@@ -23,7 +27,7 @@ public partial class Main : Node3D
     private Node3D _pendants = null!;
     private TableView _visuals = null!;
     private TableHud _hud = null!;
-    private TableSound _sound = null!;
+    private TableSound? _sound;
     private bool _wasTop;
     private float _strokeTime;
     private float _blend;
@@ -33,6 +37,7 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        Sensitivity = new AimSettings();
         _perspective = GetNode<Camera3D>("Perspective");
         _overhead = GetNode<Camera3D>("Overhead");
         _pendants = GetNode<Node3D>("TrainingRoom/Pendants");
@@ -43,8 +48,11 @@ public partial class Main : Node3D
         _hud = new TableHud { Name = "TableHud", Game = this, MouseFilter = Control.MouseFilterEnum.Ignore };
         GetNode<CanvasLayer>("Preview").AddChild(_hud);
         _hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _sound = new TableSound(this);
-        if (DisplayServer.GetName() != "headless") Table.Impact += _sound.Play;
+        if (DisplayServer.GetName() != "headless" && AudioServer.GetDriverName() != "Dummy")
+        {
+            _sound = new TableSound(this);
+            Table.Impact += _sound.Play;
+        }
         SetTop(false);
         Reset(false);
         UpdateView(0);
@@ -53,12 +61,18 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
-        if (_sound != null) Table.Impact -= _sound.Play;
+        Sensitivity?.Save();
+        if (_sound != null)
+        {
+            Table.Impact -= _sound.Play;
+            _sound.Stop();
+        }
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 
     private void Reset(bool full)
     {
+        if (Paused) _hud.EndAdjustment();
         Paused = false;
         if (State == PlayState.Place) SetTop(_wasTop);
         State = PlayState.Ready;
@@ -90,14 +104,16 @@ public partial class Main : Node3D
             State = PlayState.Aim;
             Power = 0;
         }
+        if (Paused) _hud.EndAdjustment();
         Paused = !Paused;
         SetCursor();
     }
 
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut && IsNodeReady() &&
-            !Paused && State == PlayState.Charging) Pause();
+        if (what != NotificationApplicationFocusOut || !IsNodeReady()) return;
+        if (Paused) _hud.EndAdjustment();
+        else if (State == PlayState.Charging) Pause();
     }
 
     private void BeginAim()
@@ -125,10 +141,19 @@ public partial class Main : Node3D
         if (input is InputEventKey { Echo: true }) return;
         if (input.IsActionPressed("pause")) Pause();
         else if (input.IsActionPressed("reset_rack")) Reset(Table.FullRack);
+        else if (input is InputEventKey { Keycode: Key.F3, Pressed: true }) ShowStats = !ShowStats;
         else if (Paused)
         {
             if (input.IsActionPressed("quit_practice")) GetTree().Quit();
-            else return;
+            else _hud.AdjustSensitivity(input);
+        }
+        else if (CanMeasureOpening && input is InputEventKey { Keycode: Key.F4, Pressed: true, AltPressed: false })
+        {
+            // A reproducible first shot. Use the normal stroke, impact and end-of-shot logic.
+            Direction = Vector2.Right;
+            Power = OpeningPower;
+            State = PlayState.Stroke;
+            _strokeTime = 0;
         }
         else if (input.IsActionPressed("rack_tutorial")) Reset(false);
         else if (input.IsActionPressed("rack_full")) Reset(true);
@@ -163,7 +188,7 @@ public partial class Main : Node3D
             else
             {
                 float gain = motion.ShiftPressed ? .00045f : .0025f;
-                Direction = Direction.Rotated(motion.ScreenRelative.X * gain).Normalized();
+                Direction = Direction.Rotated(motion.ScreenRelative.X * gain * Sensitivity.Scale).Normalized();
             }
         }
         else if (input.IsActionPressed("shoot") && State == PlayState.Aim)
@@ -187,7 +212,7 @@ public partial class Main : Node3D
         {
             float axis = Input.GetAxis("move_left", "move_right");
             float fine = Input.IsKeyPressed(Key.Shift) ? .14f : 1;
-            if (axis != 0) Direction = Direction.Rotated(axis * fine * (float)delta).Normalized();
+            if (axis != 0) Direction = Direction.Rotated(axis * fine * Sensitivity.Scale * (float)delta).Normalized();
         }
         if (State == PlayState.Charging) Power = Mathf.Min(1, Power + (float)delta / ChargeDuration);
         if (State == PlayState.Stroke)
@@ -205,10 +230,11 @@ public partial class Main : Node3D
         }
         if (State != PlayState.Rolling) return;
         _accumulator += delta;
-        while (_accumulator + 1e-9 >= TablePhysics.StepTime && Table.Moving)
+        const double tick = 1.0 / TablePhysics.StepsPerSecond;
+        while (_accumulator + 1e-9 >= tick && Table.Moving)
         {
             Table.Step();
-            _accumulator -= TablePhysics.StepTime;
+            _accumulator -= tick;
         }
         if (!Table.Moving) EndShot();
     }
