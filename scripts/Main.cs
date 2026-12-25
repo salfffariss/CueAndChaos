@@ -1,48 +1,269 @@
 using Godot;
+using System;
 
 namespace CueAndChaos;
 
-/// <summary>Pratinjau untuk memeriksa ukuran model sebelum integrasi fisika.</summary>
 public partial class Main : Node3D
 {
+    public enum PlayState { Ready, Aim, Charging, Stroke, Rolling, Place, Cleared }
+
+    public readonly TablePhysics Table = new();
+    public PlayState State { get; private set; }
+    public bool Paused { get; private set; }
+    public bool Top => _overhead.Current;
+    public bool Aiming => State is PlayState.Aim or PlayState.Charging or PlayState.Stroke;
+    public Camera3D Camera => Top ? _overhead : _perspective;
+    public Vector2 Direction { get; private set; } = Vector2.Right;
+    public float Power { get; private set; }
+    public Vector2 Placement { get; private set; }
+    public string Feedback { get; private set; } = "";
+
     private Camera3D _perspective = null!;
     private Camera3D _overhead = null!;
-    private Node3D _grid = null!;
     private Node3D _pendants = null!;
-    private Label _hint = null!;
+    private TableView _visuals = null!;
+    private TableHud _hud = null!;
+    private TableSound _sound = null!;
+    private bool _wasTop;
+    private float _strokeTime;
+    private float _blend;
+    private double _accumulator;
+    private const float StrokeDuration = .105f;
+    public const float ChargeDuration = 1.15f;
 
     public override void _Ready()
     {
         _perspective = GetNode<Camera3D>("Perspective");
         _overhead = GetNode<Camera3D>("Overhead");
-        _grid = GetNode<Node3D>("TrainingRoom/Grid");
         _pendants = GetNode<Node3D>("TrainingRoom/Pendants");
-        _hint = GetNode<Label>("Preview/Bar/Hint");
-        SetOverhead(false);
+        var room = GetNode<Node3D>("TrainingRoom");
+        var set = room.GetNode<Node3D>("TableAnchor/BilliardSet");
+        CafeStyle.Apply(room, set);
+        _visuals = new TableView(set);
+        _hud = new TableHud { Name = "TableHud", Game = this, MouseFilter = Control.MouseFilterEnum.Ignore };
+        GetNode<CanvasLayer>("Preview").AddChild(_hud);
+        _hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _sound = new TableSound(this);
+        if (DisplayServer.GetName() != "headless") Table.Impact += _sound.Play;
+        SetTop(false);
+        Reset(false);
+        UpdateView(0);
         GD.Print("CNC | Main siap | C# | ", Engine.GetVersionInfo()["string"]);
+    }
+
+    public override void _ExitTree()
+    {
+        if (_sound != null) Table.Impact -= _sound.Play;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+    }
+
+    private void Reset(bool full)
+    {
+        Paused = false;
+        if (State == PlayState.Place) SetTop(_wasTop);
+        State = PlayState.Ready;
+        Table.Reset(full);
+        Power = _strokeTime = 0;
+        Direction = Vector2.Right;
+        Feedback = "";
+        _accumulator = 0;
+        SetCursor();
+    }
+
+    private void SetTop(bool enabled)
+    {
+        (enabled ? _overhead : _perspective).MakeCurrent();
+        _pendants.Visible = !enabled;
+        SetCursor();
+    }
+
+    private void SetCursor()
+    {
+        Input.MouseMode = !Paused && Aiming && !Top
+            ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+    }
+
+    private void Pause()
+    {
+        if (!Paused && State == PlayState.Charging)
+        {
+            State = PlayState.Aim;
+            Power = 0;
+        }
+        Paused = !Paused;
+        SetCursor();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut && IsNodeReady() &&
+            !Paused && State == PlayState.Charging) Pause();
+    }
+
+    private void BeginAim()
+    {
+        int target = Table.Target;
+        var ball = Table.Balls.Find(b => b.Id == target && b.InPlay);
+        if (ball == null) return;
+        Direction = (ball.Position - Table.White.Position).Normalized();
+        Power = 0;
+        Feedback = "";
+        State = PlayState.Aim;
+        SetCursor();
+    }
+
+    private Vector2 OnCloth(Vector2 mouse)
+    {
+        Vector3 from = Camera.ProjectRayOrigin(mouse);
+        Vector3 ray = Camera.ProjectRayNormal(mouse);
+        var position = from + ray * ((TablePhysics.CentreY - from.Y) / ray.Y);
+        return new Vector2(position.X, position.Z);
     }
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input.IsActionPressed("toggle_view"))
+        if (input is InputEventKey { Echo: true }) return;
+        if (input.IsActionPressed("pause")) Pause();
+        else if (input.IsActionPressed("reset_rack")) Reset(Table.FullRack);
+        else if (Paused)
         {
-            SetOverhead(!_overhead.Current);
-            GetViewport().SetInputAsHandled();
+            if (input.IsActionPressed("quit_practice")) GetTree().Quit();
+            else return;
         }
-        else if (input.IsActionPressed("pause"))
+        else if (input.IsActionPressed("rack_tutorial")) Reset(false);
+        else if (input.IsActionPressed("rack_full")) Reset(true);
+        else if (input.IsActionPressed("toggle_view") &&
+                 State is not (PlayState.Place or PlayState.Charging or PlayState.Stroke))
+            SetTop(!Top);
+        else if (State == PlayState.Place)
         {
-            // Sementara belum ada menu jeda.
-            GetTree().Quit();
+            if (input is InputEventMouse position) Placement = OnCloth(position.Position);
+            if (input.IsActionPressed("shoot") && Table.PlaceWhite(Placement))
+            {
+                State = PlayState.Ready;
+                SetTop(_wasTop);
+                Feedback = "Bola putih siap";
+            }
+        }
+        else if (input.IsActionPressed("interact") && State == PlayState.Ready) BeginAim();
+        else if ((input.IsActionPressed("interact") || input.IsActionPressed("cancel_aim")) &&
+                 State is PlayState.Aim or PlayState.Charging)
+        {
+            State = PlayState.Ready;
+            Power = 0;
+            SetCursor();
+        }
+        else if (State == PlayState.Aim && input is InputEventMouseMotion motion)
+        {
+            if (Top)
+            {
+                var offset = OnCloth(motion.Position) - Table.White.Position;
+                if (offset.Length() > TablePhysics.Radius) Direction = offset.Normalized();
+            }
+            else
+            {
+                float gain = motion.ShiftPressed ? .00045f : .0025f;
+                Direction = Direction.Rotated(motion.ScreenRelative.X * gain).Normalized();
+            }
+        }
+        else if (input.IsActionPressed("shoot") && State == PlayState.Aim)
+        {
+            State = PlayState.Charging;
+            Power = 0;
+        }
+        else if (input.IsActionReleased("shoot") && State == PlayState.Charging)
+        {
+            State = PlayState.Stroke;
+            _strokeTime = 0;
+        }
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (Paused) return;
+        if (State == PlayState.Aim)
+        {
+            float axis = Input.GetAxis("move_left", "move_right");
+            float fine = Input.IsKeyPressed(Key.Shift) ? .14f : 1;
+            if (axis != 0) Direction = Direction.Rotated(axis * fine * (float)delta).Normalized();
+        }
+        if (State == PlayState.Charging) Power = Mathf.Min(1, Power + (float)delta / ChargeDuration);
+        if (State == PlayState.Stroke)
+        {
+            _strokeTime += (float)delta;
+            if (_strokeTime < StrokeDuration) return;
+            if (!Table.Strike(Direction, Power))
+            {
+                State = PlayState.Ready;
+                SetCursor();
+                return;
+            }
+            State = PlayState.Rolling;
+            SetCursor();
+        }
+        if (State != PlayState.Rolling) return;
+        _accumulator += delta;
+        while (_accumulator + 1e-9 >= TablePhysics.StepTime && Table.Moving)
+        {
+            Table.Step();
+            _accumulator -= TablePhysics.StepTime;
+        }
+        if (!Table.Moving) EndShot();
+    }
+
+    private void EndShot()
+    {
+        _accumulator = 0;
+        Power = 0;
+        var shot = Table.Last;
+        if (Table.Target == 0)
+        {
+            State = PlayState.Cleared;
+            Feedback = "Meja bersih";
+        }
+        else if (shot.Scratch)
+        {
+            State = PlayState.Place;
+            _wasTop = Top;
+            SetTop(true);
+            Placement = OnCloth(GetViewport().GetMousePosition());
+            Feedback = "Putih masuk";
+        }
+        else
+        {
+            State = PlayState.Ready;
+            Feedback = shot.FirstContact == 0 ? "Tanpa kontak" : $"Kontak pertama  {shot.FirstContact}";
+            if (shot.Potted.Count != 0) Feedback += "     ·     Masuk  " + string.Join(", ", shot.Potted);
         }
     }
 
-    private void SetOverhead(bool enabled)
+    public override void _Process(double delta)
     {
-        (enabled ? _overhead : _perspective).MakeCurrent();
-        _grid.Visible = enabled;
-        _pendants.Visible = !enabled;
-        _hint.Text = enabled
-            ? "TAB    Perspektif      /      ESC    Keluar"
-            : "TAB    Tampak atas      /      ESC    Keluar";
+        if (!Paused) UpdateView((float)delta);
+        _hud.QueueRedraw();
+    }
+
+    private void UpdateView(float dt)
+    {
+        float pull = Power;
+        if (State == PlayState.Stroke) pull = Mathf.Lerp(Power, -.05f, Mathf.Pow(_strokeTime / StrokeDuration, 2));
+        _visuals.Update(Table, Aiming, Direction, pull, State == PlayState.Place, Placement);
+        float aspect = Math.Max(.65f, GetViewport().GetVisibleRect().Size.Aspect());
+        _overhead.Size = Math.Max(1.985f, 3.10f / aspect);
+        _blend = Mathf.MoveToward(_blend, Aiming ? 1f : 0f, dt / .35f);
+        float weight = Mathf.SmoothStep(0, 1, _blend);
+        var white = TableView.Centre(Table.White.Position);
+        var ahead = new Vector3(Direction.X, 0, Direction.Y);
+        float elevation = Mathf.Max(.636f, .86f * Mathf.Tan(_visuals.CueLift + .22f));
+        Vector3 eye = white - ahead * .86f + Vector3.Up * elevation;
+        Vector3 normal = new Vector3(.34f, 1.87f, 2.935f);
+        Vector3 focus = new Vector3(0, .94f, 0);
+        var home = new Transform3D(Basis.Identity, normal).LookingAt(focus);
+        var aim = new Transform3D(Basis.Identity, eye).LookingAt(white + ahead * .36f);
+        _perspective.Transform = home.InterpolateWith(aim, weight);
+        _pendants.Visible = !Top && _perspective.Position.Y < 2.22f;
+        _perspective.Fov = Mathf.Lerp(Math.Max(48f, 69f / aspect), 50f, weight);
     }
 }

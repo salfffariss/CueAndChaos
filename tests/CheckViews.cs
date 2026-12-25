@@ -21,8 +21,24 @@ public partial class CheckViews : Node
             await Capture(main, false, Path.Combine(folder, "perspektif.png"));
             Toggle(main);
             await Capture(main, true, Path.Combine(folder, "tampak-atas.png"));
+            Act(main, "rack_full");
+            await Capture(main, true, Path.Combine(folder, "9-ball.png"));
+            Act(main, "rack_tutorial");
             Toggle(main);
             CheckCamera(main, false);
+            Act(main, "interact");
+            // Advance the transition and power meter independent of the graphics frame rate.
+            main._Process(.46);
+            Act(main, "shoot");
+            main._PhysicsProcess(.58);
+            main.SetPhysicsProcess(false);
+            await Capture(main, false, Path.Combine(folder, "bidik.png"));
+            Act(main, "cancel_aim");
+            main.SetPhysicsProcess(true);
+            Toggle(main);
+            Act(main, "interact");
+            await Capture(main, true, Path.Combine(folder, "bidik-atas.png"));
+            Act(main, "cancel_aim");
             GD.Print("CNC | Dua kamera OK");
             GetTree().Quit(0);
         }
@@ -33,16 +49,18 @@ public partial class CheckViews : Node
         }
     }
 
-    private static void Toggle(Main main)
+    private static void Toggle(Main main) => Act(main, "toggle_view");
+
+    private static void Act(Main main, string action)
     {
-        using var input = new InputEventAction { Action = "toggle_view", Pressed = true };
+        using var input = new InputEventAction { Action = action, Pressed = true };
         main._UnhandledInput(input);
     }
 
     private static Camera3D CheckCamera(Main main, bool top)
     {
         var camera = main.GetNode<Camera3D>(top ? "Overhead" : "Perspective");
-        if (!camera.Current || main.GetNode<Node3D>("TrainingRoom/Grid").Visible != top ||
+        if (!camera.Current || main.GetNode<Node3D>("TrainingRoom/Grid").Visible ||
             main.GetNode<Node3D>("TrainingRoom/Pendants").Visible == top)
             throw new InvalidOperationException($"Status kamera {camera.Name} tidak sesuai.");
         return camera;
@@ -54,10 +72,22 @@ public partial class CheckViews : Node
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var camera = CheckCamera(main, top);
         var set = main.GetNode<Node3D>("TrainingRoom/TableAnchor/BilliardSet");
-        foreach (float x in new[] { -1.25f, 1.25f })
-        foreach (float z in new[] { -0.7f, 0.7f })
-            if (!camera.IsPositionInFrustum(set.ToGlobal(new Vector3(x, 0.85f, z))))
-                throw new InvalidOperationException("Sudut atas meja terpotong.");
+        if (main.Aiming)
+        {
+            if (!set.GetNode<Node3D>("Cue").Visible ||
+                !camera.IsPositionInFrustum(TableView.Centre(main.Table.White.Position)))
+                throw new InvalidOperationException("Putih atau stik tidak tersedia.");
+        }
+        else
+        {
+            foreach (float x in new[] { -1.25f, 1.25f })
+            foreach (float z in new[] { -0.7f, 0.7f })
+                if (!camera.IsPositionInFrustum(set.ToGlobal(new Vector3(x, 0.85f, z))))
+                    throw new InvalidOperationException("Sudut atas meja terpotong.");
+            foreach (var ball in main.Table.Balls)
+                if (!camera.IsPositionInFrustum(set.ToGlobal(TableView.Centre(ball.Position))))
+                    throw new InvalidOperationException($"Bola {ball.Id} di luar kamera.");
+        }
         using var shot = GetViewport().GetTexture().GetImage();
         if (shot.IsEmpty() || shot.SavePng(path) != Error.Ok)
             throw new IOException("Gagal menyimpan pratinjau kamera.");

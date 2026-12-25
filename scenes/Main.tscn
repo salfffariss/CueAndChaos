@@ -8,7 +8,7 @@ background_mode = 1
 background_color = Color(0.094118, 0.168627, 0.192157, 1)
 ambient_light_source = 2
 ambient_light_color = Color(1.0, 0.976471, 0.929412, 1)
-ambient_light_energy = 0.33
+ambient_light_energy = 0.30
 tonemap_mode = 2
 tonemap_exposure = 0.9
 ssao_enabled = true
@@ -31,50 +31,9 @@ fov = 47
 near = 0.05
 
 [node name="Overhead" type="Camera3D" parent="."]
-position = Vector3(0, 12, 0.39)
+position = Vector3(0, 3.4, 0)
 rotation = Vector3(-1.570796, 0, 0)
 projection = 1
-size = 11.4
+size = 1.985
 
 [node name="Preview" type="CanvasLayer" parent="."]
-
-[node name="Bar" type="ColorRect" parent="Preview"]
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -54.0
-grow_horizontal = 2
-grow_vertical = 0
-color = Color(0.032,0.098,0.11,0.94)
-mouse_filter = 2
-
-[node name="Caption" type="Label" parent="Preview/Bar"]
-layout_mode = 1
-anchor_left = 0
-anchor_right = 0
-anchor_bottom = 1.0
-offset_left = 24
-offset_right = 570
-grow_horizontal = 1
-grow_vertical = 2
-theme_override_colors/font_color = Color(1.0, 0.882353, 0.635294, 1)
-theme_override_font_sizes/font_size = 16
-text = "UJI SKALA     /     Ruang 11 × 9 m      ·      Meja 2,50 × 1,40 × 0,85 m"
-horizontal_alignment = 0
-vertical_alignment = 1
-
-[node name="Hint" type="Label" parent="Preview/Bar"]
-layout_mode = 1
-anchor_left = 1
-anchor_right = 1
-anchor_bottom = 1.0
-offset_left = -493
-offset_right = -24
-grow_horizontal = 0
-grow_vertical = 2
-theme_override_colors/font_color = Color(0.917647, 0.968627, 0.945098, 1)
-theme_override_font_sizes/font_size = 16
-text = "TAB    Tampak atas      /      ESC    Keluar"
-horizontal_alignment = 2
-vertical_alignment = 1

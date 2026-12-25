@@ -4,7 +4,7 @@ from pathlib import Path
 from math import cos, sin, pi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from geometri import block, turn, face, solid, export_model
+from geometri import block, turn, disk, strip, face, solid, export_model
 
 # Koordinat pusat pocket, muka bantalan, ketinggian kain dan bibir meja.
 X = 1.126
@@ -55,9 +55,12 @@ def pocket(model, x, y, corner):
         [0.561, 0.047], [0.568, 0.056], [0.668, r + 0.003],
         [0.759, r + 0.003], [0.778, r], [0.778, r - 0.005],
         [0.669, r - 0.006], [0.579, 0.045]], 48)
-    turn(model, "GelangKantong", "OldGold", x, y, [
-        [0.613, r - 0.006], [0.615, r - 0.002],
-        [0.625, r - 0.001], [0.627, r - 0.004]], 48)
+    # Gelang berlubang mengikuti dinding luar keranjang. Jangan menutup jalur jatuh bola.
+    bands = [disk(x, y, z, radius, 48) for z, radius in [
+        (0.613, r - .009), (0.615, r - .003), (0.625, r - .001),
+        (0.627, r - .007), (0.627, r - .011), (0.613, r - .011)]]
+    for a, b in zip(bands, bands[1:] + bands[:1]):
+        strip(model, "GelangKantong", "OldGold", a, b, True)
     # Bibir 270 derajat di sudut dan 180 derajat di samping.
     first = 0
     count = 24

@@ -3,7 +3,7 @@
 Sumber model prosedural untuk Godot 4.7.2 .NET. Semua ukuran dalam meter. Jalankan perintah dari direktori yang memuat project.godot.
 
 - A-01 memakai titik asal di lantai, panjang 2,50, lebar 1,40 dan tinggi 0,85. Tinggi kain 0,795. Pusat lubang sudut di X ±1,126 dan Z ±0,576 di Godot. Lubang samping di X 0 dan Z ±0,576.
-- A-02 panjang 1,47, diameter maksimum 0,032. Pivot di ujung kapur menghadap +X. Posisi pada BilliardSet.tscn hanya untuk memeriksa skala.
+- A-02 panjang 1,47, diameter maksimum 0,032. Pivot di ujung kapur menghadap +X. TableView mengatur posisi stik dan mengangkat ujung belakang ketika mendekati rel.
 
 ## Proses Blender
 
@@ -18,9 +18,9 @@ Kedua skrip menggunakan geometri.py. Ekspor GLB menuju assets/models/. Opsi --bl
 
 ## Integrasi
 
-Ruang latihan memuat satu instance `scenes/BilliardSet.tscn` pada `TableAnchor` dengan posisi lokal nol dan skala 1. ScaleBlock disembunyikan. Pertahankan identitas node agar scene utama dan tombol Tab tetap bekerja. Hasil baru berupa model visual, tanpa collider, bola atau logika permainan.
+Ruang latihan memuat satu instance `scenes/BilliardSet.tscn` pada `TableAnchor` dengan posisi lokal nol dan skala 1. Blok acuan ScaleBlock disembunyikan. Skrip TableView memasang bola dan menampilkan stik ketika membidik.
 
-Cek tampak atas dan perspektif. Di Blender, simpan bukti geometri dan material untuk kedua ID. Di Godot, simpan bukti letak hasil impor. Periksa setiap lubang sebelum membuat enam Area3D dan collider rel pada tahap fisika.
+Pusat dan ketinggian bidang kain mengikuti geometri Blender. Pada bidang XZ Godot, enam bantalan memiliki sisi dalam di X ±1,10 dan Z ±0,55. Periksa juga bagian serong di dekat mulut lubang ketika mengubah profil. Jangan menutup bagian tengah gelang kantong saat mengekspor ulang. Tes Python memeriksa ruang jatuh sampai ketinggian 0,60 m.
 
 ## Verifikasi impor
 

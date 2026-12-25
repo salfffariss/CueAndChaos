@@ -1,24 +1,29 @@
 @echo off
 setlocal
-set "GODOT_DIR=%USERPROFILE%\Documents\Codex\Tools\Godot_v4.7.2-stable_mono_win64"
-if not defined GODOT_EXE set "GODOT_EXE=%GODOT_DIR%\Godot_v4.7.2-stable_mono_win64_console.exe"
+if not defined GODOT_EXE set "GODOT_EXE=%USERPROFILE%\Documents\Codex\Tools\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
 if not exist "%GODOT_EXE%" (
     echo Atur GODOT_EXE atau impor project.godot di Godot 4.7.2 .NET.
-    pause
     exit /b 1
 )
-if /i "%~1"=="--check" goto check
 set "EDITOR=%GODOT_EXE:_console.exe=.exe%"
 if not exist "%EDITOR%" set "EDITOR=%GODOT_EXE%"
+if /i "%~1"=="--check" goto prepare
+if /i "%~1"=="--play" goto prepare
 start "" "%EDITOR%" --editor --path "%~dp0."
-exit /b
-:check
+exit /b 0
+
+:prepare
+echo Menyiapkan Cue ^& Chaos ...
+dotnet build "%~dp0CueAndChaos.sln" --nologo --verbosity quiet
+if errorlevel 1 exit /b 1
 "%GODOT_EXE%" --headless --path "%~dp0." --import
 if errorlevel 1 exit /b 1
-"%GODOT_EXE%" --headless --path "%~dp0." --build-solutions --quit
-if errorlevel 1 exit /b 1
-if exist "%~dp0tests\CheckModels.tscn" (
-    "%GODOT_EXE%" --headless --path "%~dp0." res://tests/CheckModels.tscn --quit-after 90
+if /i "%~1"=="--play" (
+    start "" "%EDITOR%" --path "%~dp0."
+    exit /b
+)
+for %%T in (CheckModels CheckPhysics CheckPlay) do (
+    "%GODOT_EXE%" --headless --path "%~dp0." --fixed-fps 60 --quit-after 2800 res://tests/%%T.tscn
     if errorlevel 1 exit /b 1
 )
 "%GODOT_EXE%" --headless --path "%~dp0." --quit-after 10
