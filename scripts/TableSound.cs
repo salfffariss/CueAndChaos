@@ -10,6 +10,8 @@ public sealed class TableSound
     private readonly AudioStreamWav[] _sounds = new AudioStreamWav[4];
     private readonly ulong[] _last = new ulong[4];
     private int _next;
+    private int _foot;
+    private readonly AudioStreamWav[] _steps = { Tread(91), Tread(106) };
 
     public TableSound(Node parent)
     {
@@ -44,6 +46,36 @@ public sealed class TableSound
             bytes[i*2+1] = (byte)(v >> 8);
         }
         return new AudioStreamWav { Data = bytes, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = hz };
+    }
+
+    // A short damped tap with a filtered noise attack for the wood floor.
+    private static AudioStreamWav Tread(int hz)
+    {
+        const int rate = 24000;
+        var bytes = new byte[rate / 5 * 2];
+        var random = new Random(hz);
+        double noise = 0;
+        for (int i = 0; i < bytes.Length / 2; i++)
+        {
+            double t = i / (double)rate;
+            noise += .17 * (random.NextDouble() * 2 - 1 - noise);
+            double thud = .62 * Math.Sin(Math.Tau * hz * t) * Math.Exp(-32 * t);
+            double scuff = 1.3 * noise * Math.Exp(-23 * t);
+            double wave = Math.Clamp((thud + scuff) * Math.Min(1, t / .004), -1, 1);
+            short v = (short)(wave * short.MaxValue);
+            bytes[i*2] = (byte)v;
+            bytes[i*2+1] = (byte)(v >> 8);
+        }
+        return new AudioStreamWav { Data = bytes, Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate };
+    }
+
+    public void Step(bool running)
+    {
+        var player = _players[_next++ % _players.Length];
+        player.Stream = _steps[_foot++ % 2];
+        player.VolumeDb = running ? -17 : -21;
+        player.PitchScale = running ? 1.07f : 1f;
+        player.Play();
     }
 
     public void Stop()

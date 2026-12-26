@@ -87,6 +87,17 @@ quit_practice={
 "events": [Object(InputEventKey,"physical_keycode":81)]
 }
 
+leave_table={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":70)]
+}
+
+[layer_names]
+
+3d_physics/layer_1="Room"
+3d_physics/layer_2="Table"
+3d_physics/layer_3="Player"
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

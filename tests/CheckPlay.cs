@@ -1,4 +1,5 @@
 using Godot;
+using static CueAndChaos.Tests.TestInput;
 using System;
 using System.Threading.Tasks;
 using State = CueAndChaos.Main.PlayState;
@@ -14,22 +15,6 @@ public partial class CheckPlay : Node
     {
         for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     }
-
-    private static void Send(InputEvent input)
-    {
-        Input.ParseInputEvent(input);
-        Input.FlushBufferedEvents();
-        input.Dispose();
-    }
-
-    private static void Tap(Key key)
-    {
-        Send(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
-        Send(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
-    }
-
-    private static void Click(bool down, Vector2 point = default, MouseButton button = MouseButton.Left) =>
-        Send(new InputEventMouseButton { ButtonIndex = button, Position = point, GlobalPosition = point, Pressed = down });
 
     private Vector2 Move(Vector2 tablePoint)
     {
@@ -102,6 +87,10 @@ public partial class CheckPlay : Node
     private async Task Play()
     {
         await Frames(3);
+        Expect(_game.Roaming && _game.CanInteract && Table.Remaining == 4, "Awal jelajah");
+        Tap(Key.Tab);
+        Expect(!_game.Roaming && _game.Top, "Masuk meja dari atas");
+        Tap(Key.Tab);
         Expect(_game.State == State.Ready && Table.Remaining == 4, "Awal tutorial");
         CheckSensitivity();
         Tap(Key.F4);
@@ -173,8 +162,16 @@ public partial class CheckPlay : Node
         Click(true, corner);
         await Frames(37);
         Click(false, corner);
+        await Frames(9);
+        Tap(Key.F);
+        Expect(_game.Roaming && Table.Moving, "Berjalan saat putih bergerak");
         await Finish();
-        Expect(_game.State == State.Place && Table.Last.Scratch, "Putih ke sudut");
+        Expect(_game.Roaming && _game.State == State.Place && Table.Last.Scratch, "Putih ke sudut");
+        Tap(Key.E);
+        Expect(!_game.Roaming && _game.Top && _game.State == State.Place, "Kembali memasang putih");
+        Tap(Key.F);
+        Tap(Key.E);
+        Expect(_game.Top && !Table.White.InPlay && Table.Shots == 1, "Pemasangan belum selesai");
         Click(true, Move(Table.Balls[1].Position));
         Click(false);
         Expect(_game.State == State.Place, "Tumpang tindih");

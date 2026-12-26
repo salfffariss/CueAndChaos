@@ -10,18 +10,23 @@ public partial class Main : Node3D
     public readonly TablePhysics Table = new();
     public PlayState State { get; private set; }
     internal AimSettings Sensitivity { get; set; } = null!;
+    internal AimSettings LookSensitivity { get; set; } = null!;
+    public bool Roaming { get; private set; }
+    public bool CanInteract { get; private set; }
     public bool ShowStats { get; private set; }
-    public bool CanMeasureOpening => ShowStats && !Paused && State == PlayState.Ready && Table.Shots == 0;
+    public bool CanMeasureOpening => !Roaming && ShowStats && !Paused && State == PlayState.Ready && Table.Shots == 0;
     public float OpeningPower => Table.FullRack ? 1f : .5f;
     public bool Paused { get; private set; }
     public bool Top => _overhead.Current;
-    public bool Aiming => State is PlayState.Aim or PlayState.Charging or PlayState.Stroke;
-    public Camera3D Camera => Top ? _overhead : _perspective;
+    public bool Aiming => !Roaming && State is PlayState.Aim or PlayState.Charging or PlayState.Stroke;
+    public Camera3D Camera => Roaming ? _walker.Eyes : Top ? _overhead : _perspective;
     public Vector2 Direction { get; private set; } = Vector2.Right;
     public float Power { get; private set; }
     public Vector2 Placement { get; private set; }
     public string Feedback { get; private set; } = "";
 
+    private Walker _walker = null!;
+    private Transform3D? _approach;
     private Camera3D _perspective = null!;
     private Camera3D _overhead = null!;
     private Node3D _pendants = null!;
@@ -38,6 +43,8 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         Sensitivity = new AimSettings();
+        LookSensitivity = new AimSettings(section: "look");
+        _walker = GetNode<Walker>("Walker");
         _perspective = GetNode<Camera3D>("Perspective");
         _overhead = GetNode<Camera3D>("Overhead");
         _pendants = GetNode<Node3D>("TrainingRoom/Pendants");
@@ -52,9 +59,10 @@ public partial class Main : Node3D
         {
             _sound = new TableSound(this);
             Table.Impact += _sound.Play;
+            _walker.Footstep += _sound.Step;
         }
-        SetTop(false);
         Reset(false);
+        LeaveTable();
         UpdateView(0);
         GD.Print("CNC | Main siap | C# | ", Engine.GetVersionInfo()["string"]);
     }
@@ -62,9 +70,11 @@ public partial class Main : Node3D
     public override void _ExitTree()
     {
         Sensitivity?.Save();
+        LookSensitivity?.Save();
         if (_sound != null)
         {
             Table.Impact -= _sound.Play;
+            _walker.Footstep -= _sound.Step;
             _sound.Stop();
         }
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -74,7 +84,7 @@ public partial class Main : Node3D
     {
         if (Paused) _hud.EndAdjustment();
         Paused = false;
-        if (State == PlayState.Place) SetTop(_wasTop);
+        if (!Roaming && State == PlayState.Place) SetTop(_wasTop);
         State = PlayState.Ready;
         Table.Reset(full);
         Power = _strokeTime = 0;
@@ -93,7 +103,7 @@ public partial class Main : Node3D
 
     private void SetCursor()
     {
-        Input.MouseMode = !Paused && Aiming && !Top
+        Input.MouseMode = !Paused && (Roaming || Aiming && !Top)
             ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
     }
 
@@ -113,7 +123,59 @@ public partial class Main : Node3D
     {
         if (what != NotificationApplicationFocusOut || !IsNodeReady()) return;
         if (Paused) _hud.EndAdjustment();
-        else if (State == PlayState.Charging) Pause();
+        else if (Roaming || State == PlayState.Charging) Pause();
+    }
+
+    private void LeaveTable()
+    {
+        if (State is PlayState.Aim or PlayState.Charging)
+        {
+            State = PlayState.Ready;
+            Power = 0;
+        }
+        // The rack and any committed shot keep their own state as the player walks.
+        Roaming = true;
+        _approach = null;
+        _blend = 0;
+        _walker.Eyes.MakeCurrent();
+        _pendants.Visible = true;
+        CanInteract = _walker.AtTable();
+        SetCursor();
+    }
+
+    private void EnterTable(bool top, bool aim)
+    {
+        _walker.Stop();
+        Roaming = false;
+        CanInteract = false;
+        SetTop(top || State == PlayState.Place);
+        if (State == PlayState.Place)
+        {
+            _wasTop = top;
+            Placement = OnCloth(GetViewport().GetMousePosition());
+        }
+        else if (aim && State == PlayState.Ready)
+        {
+            _approach = _walker.Eyes.GlobalTransform;
+            BeginAim();
+        }
+    }
+
+    private void WalkInput(InputEvent input)
+    {
+        if (input is InputEventMouseMotion turn)
+        {
+            _walker.Look(turn.ScreenRelative, LookSensitivity.Scale);
+            return;
+        }
+        if (!input.IsPressed() || !_walker.AtTable()) return;
+        if (input.IsActionPressed("interact")) EnterTable(false, true);
+        else if (input.IsActionPressed("toggle_view")) EnterTable(true, false);
+        else if (input.IsActionPressed("rack_tutorial") || input.IsActionPressed("rack_full"))
+        {
+            Reset(input.IsActionPressed("rack_full"));
+            EnterTable(false, false);
+        }
     }
 
     private void BeginAim()
@@ -140,13 +202,15 @@ public partial class Main : Node3D
     {
         if (input is InputEventKey { Echo: true }) return;
         if (input.IsActionPressed("pause")) Pause();
-        else if (input.IsActionPressed("reset_rack")) Reset(Table.FullRack);
-        else if (input is InputEventKey { Keycode: Key.F3, Pressed: true }) ShowStats = !ShowStats;
+        else if (input.IsActionPressed("reset_rack") && !Roaming) Reset(Table.FullRack);
+        else if (!Roaming && input is InputEventKey { Keycode: Key.F3, Pressed: true }) ShowStats = !ShowStats;
         else if (Paused)
         {
             if (input.IsActionPressed("quit_practice")) GetTree().Quit();
             else _hud.AdjustSensitivity(input);
         }
+        else if (Roaming) WalkInput(input);
+        else if (input.IsActionPressed("leave_table")) LeaveTable();
         else if (CanMeasureOpening && input is InputEventKey { Keycode: Key.F4, Pressed: true, AltPressed: false })
         {
             // A reproducible first shot. Use the normal stroke, impact and end-of-shot logic.
@@ -208,6 +272,11 @@ public partial class Main : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if (Paused) return;
+        if (Roaming)
+        {
+            _walker.Walk((float)delta);
+            CanInteract = _walker.AtTable();
+        }
         if (State == PlayState.Aim)
         {
             float axis = Input.GetAxis("move_left", "move_right");
@@ -252,9 +321,12 @@ public partial class Main : Node3D
         else if (shot.Scratch)
         {
             State = PlayState.Place;
-            _wasTop = Top;
-            SetTop(true);
-            Placement = OnCloth(GetViewport().GetMousePosition());
+            if (!Roaming)
+            {
+                _wasTop = Top;
+                SetTop(true);
+                Placement = OnCloth(GetViewport().GetMousePosition());
+            }
             Feedback = "Putih masuk";
         }
         else
@@ -275,7 +347,8 @@ public partial class Main : Node3D
     {
         float pull = Power;
         if (State == PlayState.Stroke) pull = Mathf.Lerp(Power, -.05f, Mathf.Pow(_strokeTime / StrokeDuration, 2));
-        _visuals.Update(Table, Aiming, Direction, pull, State == PlayState.Place, Placement);
+        _visuals.Update(Table, Aiming, Direction, pull, !Roaming && State == PlayState.Place, Placement);
+        if (Roaming) return;
         float aspect = Math.Max(.65f, GetViewport().GetVisibleRect().Size.Aspect());
         _overhead.Size = Math.Max(1.985f, 3.10f / aspect);
         _blend = Mathf.MoveToward(_blend, Aiming ? 1f : 0f, dt / .35f);
@@ -287,9 +360,16 @@ public partial class Main : Node3D
         Vector3 normal = new Vector3(.34f, 1.87f, 2.935f);
         Vector3 focus = new Vector3(0, .94f, 0);
         var home = new Transform3D(Basis.Identity, normal).LookingAt(focus);
+        float homeFov = Math.Max(48f, 69f / aspect);
+        if (Aiming && _approach.HasValue)
+        {
+            home = _approach.Value;
+            homeFov = _walker.Eyes.Fov;
+        }
+        else _approach = null;
         var aim = new Transform3D(Basis.Identity, eye).LookingAt(white + ahead * .36f);
         _perspective.Transform = home.InterpolateWith(aim, weight);
         _pendants.Visible = !Top && _perspective.Position.Y < 2.22f;
-        _perspective.Fov = Mathf.Lerp(Math.Max(48f, 69f / aspect), 50f, weight);
+        _perspective.Fov = Mathf.Lerp(homeFov, 50f, weight);
     }
 }

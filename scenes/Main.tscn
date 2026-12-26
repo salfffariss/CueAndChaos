@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/Main.cs" id="1_code"]
 [ext_resource type="PackedScene" path="res://scenes/rooms/TrainingRoom.tscn" id="2_room"]
 
+[ext_resource type="PackedScene" path="res://scenes/Walker.tscn" id="3_walker"]
+
 [sub_resource type="Environment" id="Indoor"]
 background_mode = 1
 background_color = Color(0.094118, 0.168627, 0.192157, 1)
@@ -22,6 +24,10 @@ script = ExtResource("1_code")
 environment = SubResource("Indoor")
 
 [node name="TrainingRoom" parent="." instance=ExtResource("2_room")]
+
+[node name="Walker" parent="." instance=ExtResource("3_walker")]
+position = Vector3(1.0, 0.001, 2.38)
+rotation = Vector3(0, 0.3978, 0)
 
 [node name="Perspective" type="Camera3D" parent="."]
 position = Vector3(1.85, 1.657, 3.98)

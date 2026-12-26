@@ -6,7 +6,7 @@ Angka di bawah berasal dari simulasi Godot 4.7.2 .NET di meja latihan 2,20 × 1,
 
 ## Coba langsung
 
-1. Tekan **1** untuk menyiapkan tutorial. **Tab** memudahkan pengamatan dari atas.
+1. Saat menjelajah, dekati dan arahkan titik tengah layar ke meja. Tekan **1** untuk menyiapkan tutorial. **Tab** memudahkan pengamatan dari atas.
 2. Aktifkan **F3**, lalu tekan **F4** saat penghitung pukulan masih nol. Game memukul lurus pada 50%. Tunggu sampai semua angka berhenti berubah.
 3. Tekan **R** lalu **F4** untuk mengulang. Untuk menguji break 100%, tekan **2** lalu **F4**. Nomor selain 1 dan 9 bisa bertukar tempat. Semua bola memiliki massa dan radius yang sama.
 4. Biarkan F3 aktif saat bermain biasa untuk membandingkan pukulan manual. Tekan F3 lagi untuk menyembunyikan data.

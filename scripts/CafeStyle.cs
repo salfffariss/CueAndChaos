@@ -30,8 +30,16 @@ public static class CafeStyle
         return root;
     }
 
+    private static void Obstacle(Node3D parent, string name, Vector3 centre, Shape3D shape)
+    {
+        var body = new StaticBody3D { Name = name, Position = centre };
+        parent.AddChild(body);
+        body.AddChild(new CollisionShape3D { Shape = shape });
+    }
+
     private static void Plant(Node3D root, Material pot, Material trim)
     {
+        Obstacle(root, "Planter", new(0,.34f,0), new CylinderShape3D { Radius = .26f, Height = .68f });
         Cylinder(root,new(0,.26f,0),.23f,.16f,.52f,pot);
         Cylinder(root,new(0,.50f,0),.236f,.236f,.028f,trim);
         Cylinder(root,new(0,.522f,0),.21f,.21f,.012f,Paint("281e14"));
@@ -50,6 +58,9 @@ public static class CafeStyle
 
     private static void Seating(Node3D root, Material wood, Material brass, Material leather, Material basePaint)
     {
+        Obstacle(root, "Seat", new(0,.25f,0), new BoxShape3D { Size = new(2.76f,.50f,.73f) });
+        Obstacle(root, "Back", new(0,.74f,-.23f), new BoxShape3D { Size = new(2.68f,.64f,.25f) });
+        Obstacle(root, "CoffeeTable", new(0,.375f,.95f), new CylinderShape3D { Radius = .442f, Height = .75f });
         Box(root,new(0,.205f,0),new(2.72f,.35f,.70f),basePaint);
         Box(root,new(0,.33f,0),new(2.74f,.036f,.73f),brass);
         Box(root,new(0,.68f,-.265f),new(2.69f,.74f,.17f),leather);
@@ -77,10 +88,32 @@ public static class CafeStyle
         Cylinder(root,new(.12f,.865f,.94f),.048f,.048f,.002f,basePaint);
     }
 
+    private static void CueRack(Node3D wall, Material wood, Material brass, Material backing)
+    {
+        var rack = Group(wall, "CueRack", new(0,2.12f,.04f));
+        Box(rack, Vector3.Zero, new(1.89f,1.06f,.07f),wood);
+        Box(rack, new(0,0,.04f), new(1.83f,1f,.025f),brass);
+        Box(rack, new(0,0,.055f), new(1.80f,.97f,.014f),backing);
+        var cues = GD.Load<PackedScene>("res://assets/models/stik_cue.glb");
+        for (int i = 0; i < 5; i++)
+        {
+            int side = i % 2 == 0 ? 1 : -1;
+            float y = .154f * (i - 2);
+            foreach (int sign in new[] {-1,1})
+                Box(rack, new(.55f*sign,y-.022f,.091f),new(.029f,.022f,.062f),brass);
+            var cue = cues.Instantiate<Node3D>();
+            cue.Position = new(.735f * side,y,.098f);
+            if (side < 0) cue.RotateY(Mathf.Pi);
+            rack.AddChild(cue);
+        }
+    }
+
     public static void Apply(Node3D room, Node3D set)
     {
         var parquet = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wood.gdshader") };
-        room.GetNode<MeshInstance3D>("Envelope/Floor").MaterialOverride = parquet;
+        var floor = room.GetNode<MeshInstance3D>("Envelope/Floor");
+        floor.MaterialOverride = parquet;
+        floor.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         var felt = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/baize.gdshader") };
         var walnut = new ShaderMaterial { Shader = parquet.Shader };
         walnut.SetShaderParameter("stain", new Color("7e4329"));
@@ -126,6 +159,7 @@ public static class CafeStyle
                 Box(wall,new(j*.51f,.537f,.015f),new(.493f,.856f,.062f),timber);
                 Box(wall,new(j*.51f,.537f,.048f),new(.435f,.752f,.012f),panelWood);
             }
+            if (i == 1 || i == 2) CueRack(wall, timber, brass, teal);
             if (i != 0)
             {
                 foreach (int sign in new[] {-1,1})
@@ -146,7 +180,32 @@ public static class CafeStyle
                     Plant(Group(wall,"Fern"+(sign+1),new(sign*2.20f,0,.56f)),teal,brass);
             }
         }
-        // A dark, recessed doorway stands in for the corridor while the table is being tested.
+        // Close the previously open top and doorway reveal for first-person views.
+        var ceiling = Group(west, "Ceiling", new(0,3.65f,0));
+        Box(ceiling,new(0,.05f,0),new(11.14f,.1f,9.1f),Paint("ded0b4"));
+        foreach (int sign in new[] { -1,1 })
+        {
+            Box(ceiling,new(0,-.08f,sign*4.4f),new(11,.16f,.21f),timber);
+            Box(ceiling,new(sign*5.4f,-.08f,0),new(.21f,.16f,9),timber);
+            Box(ceiling,new(sign*1.88f,-.063f,0),new(.13f,.13f,9),timber);
+            Box(ceiling,new(0,-.064f,sign*1.48f),new(11,.127f,.13f),timber);
+            Cylinder(ceiling,new(.72f*sign,-.25f,0),.017f,.017f,.5f,brass);
+            Cylinder(ceiling,new(.72f*sign,-.023f,0),.106f,.106f,.05f,timber);
+        }
+        Box(west,new(5.59f,-.01f,0),new(.22f,.028f,1.82f),timber);
+        Box(west,new(5.59f,2.45f,0),new(.25f,.08f,1.97f),timber);
+        foreach (int sign in new[] { -1,1 })
+            Box(west,new(5.61f,1.22f,.921f*sign),new(.21f,2.44f,.09f),timber);
+        // The corridor is still closed during practice.
+        var entry = Group(west, "Entry", new(5.385f,2.94f,0), -Mathf.Pi / 2);
+        Box(entry,Vector3.Zero,new(1.35f,.375f,.05f),brass);
+        Box(entry,new(0,0,.026f),new(1.315f,.34f,.01f),dark);
+        entry.AddChild(new Label3D { Text = "K O R I D O R", PixelSize = .002f, FontSize = 72,
+            Position = new(0,0,.036f), Modulate = new Color("ffe2a3"), OutlineSize = 0 });
+        var closed = Group(entry,"Closed",new(-.43f,-1.39f,-.278f));
+        Box(closed, Vector3.Zero, new(.45f,.165f,.03f), brass);
+        closed.AddChild(new Label3D { Text = "TUTUP", PixelSize = .0014f, FontSize = 65,
+            Position = new(0,0,.019f), Modulate = new Color("142f2e"), OutlineSize = 0 });
         Box(west,new(5.73f,1.22f,0),new(.1f,2.45f,1.91f),dark);
         Box(west,new(5.67f,1.21f,0),new(.018f,2.31f,.018f),brass);
         foreach (int s in new[] {-1, 1})
@@ -154,7 +213,9 @@ public static class CafeStyle
             Box(west,new(5.64f,.9f,.13f*s),new(.07f,.38f,.026f),brass);
             Box(west,new(5.65f,.098f,.43f*s),new(.035f,.108f,.77f),timber);
         }
-        room.GetNode<OmniLight3D>("Lights/Key").LightEnergy = 2.5f;
+        var key = room.GetNode<OmniLight3D>("Lights/Key");
+        key.LightEnergy = 2.25f;
+        key.Position -= Vector3.Up * .36f;
         room.GetNode<OmniLight3D>("Lights/Fill").LightEnergy = 1.04f;
         var pool = room.GetNode<SpotLight3D>("Lights/TableLight");
         pool.LightEnergy = 1.14f;

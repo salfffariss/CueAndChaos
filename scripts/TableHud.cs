@@ -153,7 +153,9 @@ public partial class TableHud : Control
         }
         DrawCircle(badge+new Vector2(0,-9),3,Gold,true,-1,true);
         Text("KAFE KLASIK", 84, y+18, 17, Ivory, true);
-        Text(Table.FullRack ? "Latihan  /  9-ball" : "Tutorial  /  4 bola", 84, y+39, 14, Gold);
+        Text(Game.Roaming ? "Jelajah bebas" : Table.FullRack ? "Latihan  /  9-ball" : "Tutorial  /  4 bola",
+            84, y+39, 14, Gold);
+        if (Game.Roaming) return;
 
         float w = 299;
         float x = W - w - 22;
@@ -169,13 +171,36 @@ public partial class TableHud : Control
         Text(Table.Shots.ToString("00"), x+248, y+35, 19, Ivory, true, true);
     }
 
-    private void Controls(params (string key,string label)[] items)
+    private void WalkOverlay()
+    {
+        Header();
+        if (Game.Paused) { PausePanel(); return; }
+        var centre = Size * .5f;
+        DrawCircle(centre, 3.7f, Ink, true, -1, true);
+        DrawCircle(centre, 2.35f, Game.CanInteract ? Gold : Ivory, true, -1, true);
+        if (Game.CanInteract)
+        {
+            DrawArc(centre, 8, 0, Mathf.Tau, 36, Gold, 1.4f, true);
+            string action = Game.State switch
+            {
+                Main.PlayState.Place => "Pasang bola putih",
+                Main.PlayState.Cleared => "Hasil latihan",
+                Main.PlayState.Ready => Table.FullRack ? "Main 9-ball" : "Main tutorial",
+                _ => "Amati pukulan"
+            };
+            KeyStrip(H - 99, ("E",action), ("TAB","Dari atas"));
+        }
+        Controls(("WASD","Jalan"),("MOUSE","Lihat"),("SHIFT","Lari"),("SPASI","Lompat"),("ESC","Jeda"));
+    }
+
+    private void Controls(params (string key,string label)[] items) => KeyStrip(H - 37,items);
+
+    private void KeyStrip(float y, params (string key,string label)[] items)
     {
         float width = 12;
         foreach (var (key,label) in items)
             width += Width(key,13,true) + Width(label,15) + 45;
         float x = (W - width) * .5f;
-        float y = H - 37;
         Plate(x, y - 23, width, 46, Panel);
         x += 16;
         foreach (var (key,label) in items)
@@ -232,18 +257,19 @@ public partial class TableHud : Control
         Value(4,"TOTAL MEJA",shot.Elapsed,"s");
     }
 
+    private AimSettings ActiveSetting => Game.Roaming ? Game.LookSensitivity : Game.Sensitivity;
     private bool _dragging;
     private Rect2 Slider => new(W/2-232,H/2-10,464,32);
 
     internal void EndAdjustment()
     {
         _dragging = false;
-        Game.Sensitivity.Save();
+        ActiveSetting.Save();
     }
 
     internal void AdjustSensitivity(InputEvent input)
     {
-        var setting = Game.Sensitivity;
+        var setting = ActiveSetting;
         if (input.IsActionPressed("move_left")) setting.Adjust(setting.Percent - AimSettings.Step);
         else if (input.IsActionPressed("move_right")) setting.Adjust(setting.Percent + AimSettings.Step);
         else if (input is InputEventKey { Keycode: Key.Home, Pressed: true }) setting.Adjust(AimSettings.Default);
@@ -268,16 +294,16 @@ public partial class TableHud : Control
         float right = slider.End.X;
         float y = slider.GetCenter().Y;
         float Point(int n) => left + slider.Size.X * Mathf.InverseLerp(AimSettings.Min, AimSettings.Max, n);
-        var setting = Game.Sensitivity;
+        var setting = ActiveSetting;
         float handle = Point(setting.Percent);
         DrawRect(new Rect2(Vector2.Zero,Size), new Color("041617ac"));
         Plate(cx-266,cy-165,532,330,Panel,12);
         DrawRect(new(left,cy-130,6,22),Gold);
         DrawRect(new(left+11,cy-130,6,22),Gold);
-        Text("Latihan dijeda",left+33,cy-120,26,Ivory,true);
+        Text(Game.Roaming ? "Jelajah dijeda" : "Latihan dijeda",left+33,cy-120,26,Ivory,true);
         DrawLine(new(left,cy-88),new(right,cy-88),Line);
-        Text("Sensitivitas bidikan",left,cy-60,19,Ivory,true);
-        Text("Gerak mouse di kamera stik dan tombol A / D",left,cy-35,15,Pale);
+        Text(Game.Roaming ? "Sensitivitas kamera" : "Sensitivitas bidikan",left,cy-60,19,Ivory,true);
+        Text(Game.Roaming ? "Gerak mouse saat menjelajah" : "Gerak mouse di kamera stik dan tombol A / D",left,cy-35,15,Pale);
         string percent = $"{setting.Percent}%";
         Text(percent,right-Width(percent,25,true),cy-54,25,Gold,true);
         DrawRect(new(left,y-3,slider.Size.X,6),Line);
@@ -290,11 +316,12 @@ public partial class TableHud : Control
         Text("200%",right-Width("200%",13),y+24,13,Pale);
         Text("Geser atau tekan ← →     ·     Home untuk kembali ke 100%",cx,cy+68,15,Ivory,false,true);
         DrawLine(new(left,cy+96),new(right,cy+96),Line);
-        Text("Esc   Lanjutkan        R   Ulangi        Q   Keluar",cx,cy+128,17,Gold,true,true);
+        Text(Game.Roaming ? "Esc   Lanjutkan        Q   Keluar" : "Esc   Lanjutkan        R   Ulangi        Q   Keluar",cx,cy+128,17,Gold,true,true);
     }
 
     public override void _Draw()
     {
+        if (Game.Roaming) { WalkOverlay(); return; }
         if (Game.Aiming) Guide();
         Numbers();
         Header();
@@ -308,24 +335,24 @@ public partial class TableHud : Control
         {
             Charge();
             if (Game.State is Main.PlayState.Charging or Main.PlayState.Stroke)
-                Controls(("KLIK KIRI", "Lepas untuk memukul"), ("KANAN", "Batal"));
+                Controls(("KLIK KIRI", "Lepas untuk memukul"), ("KANAN", "Batal"),("F","Tinggalkan meja"));
             else
                 Controls((Game.Top ? "MOUSE" : "MOUSE ↔", "Arah"), ("KLIK KIRI", "Tahan & lepas"),
-                    ("KANAN", "Batal"), ("TAB", Game.Top ? "Dari stik" : "Dari atas"));
+                    ("KANAN", "Batal"), ("TAB", Game.Top ? "Dari stik" : "Dari atas"),("F","Tinggalkan meja"));
         }
         else if (Game.State == Main.PlayState.Place)
         {
             Message("Putih masuk");
-            Controls(("MOUSE","Geser putih"),("KIRI","Pasang saat hijau"),("R","Ulangi"));
+            Controls(("MOUSE","Geser putih"),("KIRI","Pasang saat hijau"),("R","Ulangi"),("F","Tinggalkan meja"));
         }
         else if (Game.State == Main.PlayState.Cleared)
         {
             Message("Meja bersih");
-            Controls(("R","Latihan lagi"),("1","Tutorial"),("2","9-ball"),("ESC","Jeda"));
+            Controls(("R","Latihan lagi"),("1","Tutorial"),("2","9-ball"),("F","Tinggalkan meja"),("ESC","Jeda"));
         }
         else if (Game.State == Main.PlayState.Rolling)
         {
-            Controls(("TAB",Game.Top ? "Perspektif" : "Dari atas"),("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("ESC","Jeda"));
+            Controls(("TAB",Game.Top ? "Perspektif" : "Dari atas"),("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("F","Tinggalkan meja"),("ESC","Jeda"));
         }
         else
         {
@@ -333,7 +360,7 @@ public partial class TableHud : Control
             Controls(("E","Bidik"),("TAB",Game.Top ? "Perspektif" : "Dari atas"),
                 (Table.FullRack ? "1" : "2",Table.FullRack ? "Tutorial" : "9-ball"),
                 Game.CanMeasureOpening ? ("F4",$"Uji {Game.OpeningPower*100:0}%") : ("R","Ulangi"),
-                ("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("ESC","Jeda & kontrol"));
+                ("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("F","Tinggalkan meja"),("ESC","Jeda & kontrol"));
         }
     }
 }

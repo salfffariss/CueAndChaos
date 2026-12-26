@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Walker.cs" id="1_walk"]
+
+[sub_resource type="CapsuleShape3D" id="Body"]
+radius = 0.29
+height = 1.78
+
+[node name="Walker" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 3
+floor_snap_length = 0.12
+script = ExtResource("1_walk")
+
+[node name="Capsule" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.89, 0)
+shape = SubResource("Body")
+
+[node name="Head" type="Node3D" parent="."]
+position = Vector3(0, 1.6, 0)
+rotation = Vector3(-0.287, 0, 0)
+
+[node name="CameraFPS" type="Camera3D" parent="Head"]
+fov = 65.0
+near = 0.035
+
+[node name="Reach" type="RayCast3D" parent="Head/CameraFPS"]
+target_position = Vector3(0, 0, -3)
+collision_mask = 3
+collide_with_areas = true

@@ -18,6 +18,14 @@ public partial class CheckViews : Node
                 folder = ProjectSettings.GlobalizePath("user://preview");
             Directory.CreateDirectory(folder);
 
+            for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await CaptureWalk(main, folder, "jelajah.png");
+            Act(main, "pause");
+            await CaptureWalk(main, folder, "kamera-jelajah.png");
+            Act(main, "pause");
+            Act(main, "interact");
+            if (!main.Aiming) throw new InvalidOperationException("E saat menghadap meja");
+            Act(main, "cancel_aim");
             await Capture(main, false, Path.Combine(folder, "perspektif.png"));
             Toggle(main);
             await Capture(main, true, Path.Combine(folder, "tampak-atas.png"));
@@ -55,7 +63,18 @@ public partial class CheckViews : Node
             for (int i = 0; i < 600 && main.Table.Moving; i++) main._PhysicsProcess(1d / 60);
             if (main.Table.Moving) throw new InvalidOperationException("Uji belum selesai");
             await Capture(main, true, Path.Combine(folder, "hasil-pukulan.png"));
-            GD.Print("CNC | Dua kamera OK");
+            Act(main, "leave_table");
+            main.SetPhysicsProcess(true);
+            var player = main.GetNode<Walker>("Walker");
+            player.Rotation = new(0,-1.095f,0);
+            player.GetNode<Node3D>("Head").Rotation = new(.055f,0,0);
+            await CaptureWalk(main, folder, "pintu.png", false);
+            player.Position = new(-2.65f,.001f,-1.45f);
+            player.Rotation = new(0,-2.07f,0);
+            await CaptureWalk(main, folder, "sisi-meja.png", false);
+            player.Rotation = new(0,Mathf.Pi / 2,0);
+            await CaptureWalk(main, folder, "rak-stik.png", false);
+            GD.Print("CNC | Tiga kamera OK");
             GetTree().Quit(0);
         }
         catch (Exception error)
@@ -80,6 +99,20 @@ public partial class CheckViews : Node
             main.GetNode<Node3D>("TrainingRoom/Pendants").Visible == top)
             throw new InvalidOperationException($"Status kamera {camera.Name} tidak sesuai.");
         return camera;
+    }
+
+    private async Task CaptureWalk(Main main, string folder, string name, bool focus = true)
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        for (int i = 0; i < 4; i++)
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (!main.Roaming || main.CanInteract != focus || !main.Camera.Current || main.Camera.Name != "CameraFPS")
+            throw new InvalidOperationException("Kamera jelajah atau akses meja tidak siap");
+        using var image = GetViewport().GetTexture().GetImage();
+        if (image.IsEmpty() || image.SavePng(Path.Combine(folder,name)) != Error.Ok)
+            throw new IOException("Pratinjau jelajah gagal");
+        GD.Print("CNC | CameraFPS | ", image.GetSize(), " | ", name);
     }
 
     private async Task Capture(Main main, bool top, string path)
