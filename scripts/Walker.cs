@@ -30,6 +30,23 @@ public partial class Walker : CharacterBody3D
         return _reach.GetCollider() is CollisionObject3D body && body.GetCollisionLayerValue(2);
     }
 
+    public CollisionObject3D? FocusObject(out float distance)
+    {
+        distance = 0f;
+        _reach.ForceRaycastUpdate();
+        if (!_reach.IsColliding() || _reach.GetCollider() is not CollisionObject3D body) return null;
+        distance = Eyes.GlobalPosition.DistanceTo(_reach.GetCollisionPoint());
+        return body;
+    }
+
+    public void Teleport(Vector3 position, float yaw, float pitch = -0.08f)
+    {
+        Stop();
+        GlobalPosition = position;
+        Rotation = new Vector3(0, yaw, 0);
+        _head.Rotation = new Vector3(Mathf.Clamp(pitch, -MaxPitch, MaxPitch), 0, 0);
+    }
+
     public void Look(Vector2 pixels, float sensitivity)
     {
         var turn = pixels * (.0025f * sensitivity);

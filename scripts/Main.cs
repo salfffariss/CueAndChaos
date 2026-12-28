@@ -8,13 +8,19 @@ public partial class Main : Node3D
     public enum PlayState { Ready, Aim, Charging, Stroke, Rolling, Place, Cleared }
 
     public readonly TablePhysics Table = new();
+    public readonly MatchSession Session = new();
     public PlayState State { get; private set; }
     internal AimSettings Sensitivity { get; set; } = null!;
     internal AimSettings LookSensitivity { get; set; } = null!;
     public bool Roaming { get; private set; }
     public bool CanInteract { get; private set; }
     public bool ShowStats { get; private set; }
-    public bool CanMeasureOpening => !Roaming && ShowStats && !Paused && State == PlayState.Ready && Table.Shots == 0;
+    public bool AwaitingChoice => Session.IsDuel &&
+        Session.Rules.Phase is TurnPhase.ChooseAfterIllegalBreak or TurnPhase.ChooseAfterPushOut;
+    public bool CanDeclarePushOut => Session.IsDuel && !Roaming && !Paused &&
+        State == PlayState.Ready && Session.Rules.Phase == TurnPhase.Ready && Session.Rules.PushOutAvailable;
+    public bool CanMeasureOpening => Session.IsPractice && !Roaming && ShowStats && !Paused &&
+        State == PlayState.Ready && Table.Shots == 0;
     public float OpeningPower => Table.FullRack ? 1f : .5f;
     public bool Paused { get; private set; }
     public bool Top => _overhead.Current;
@@ -60,6 +66,7 @@ public partial class Main : Node3D
             _sound = new TableSound(this);
             Table.Impact += _sound.Play;
             _walker.Footstep += _sound.Step;
+            Session.Clock.WarningTick += _sound.Tick;
         }
         Reset(false);
         LeaveTable();
@@ -75,6 +82,7 @@ public partial class Main : Node3D
         {
             Table.Impact -= _sound.Play;
             _walker.Footstep -= _sound.Step;
+            Session.Clock.WarningTick -= _sound.Tick;
             _sound.Stop();
         }
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -85,12 +93,43 @@ public partial class Main : Node3D
         if (Paused) _hud.EndAdjustment();
         Paused = false;
         if (!Roaming && State == PlayState.Place) SetTop(_wasTop);
+        Session.StartPractice();
         State = PlayState.Ready;
         Table.Reset(full);
         Power = _strokeTime = 0;
         Direction = Vector2.Right;
         Feedback = "";
         _accumulator = 0;
+        SetCursor();
+    }
+
+    public void StartDuel(RulesFormat format, float clockSeconds = MatchSession.DefaultNineBallClock,
+        Side starter = Side.Player, int? seed = null)
+    {
+        if (Paused) _hud.EndAdjustment();
+        Paused = false;
+        if (!Roaming && State == PlayState.Place) SetTop(_wasTop);
+        ShowStats = false;
+        Session.StartDuel(format, clockSeconds, starter);
+        State = PlayState.Ready;
+        Table.Reset(format == RulesFormat.NineBall, seed);
+        Power = _strokeTime = 0;
+        Direction = Vector2.Right;
+        Feedback = format == RulesFormat.Tutorial
+            ? "Kenai 1 dulu"
+            : $"{Session.Rules.NameOf(starter)} memulai break";
+        _accumulator = 0;
+        SetCursor();
+    }
+
+    internal void ResolveChoice(DecisionAction action)
+    {
+        if (!AwaitingChoice) return;
+        Feedback = Session.Rules.Phase == TurnPhase.ChooseAfterIllegalBreak
+            ? Session.Rules.ResolveIllegalBreakChoice(action)
+            : Session.Rules.ResolvePushOutChoice(action);
+        State = PlayState.Ready;
+        Session.Clock.ResetTurn(true);
         SetCursor();
     }
 
@@ -103,7 +142,7 @@ public partial class Main : Node3D
 
     private void SetCursor()
     {
-        Input.MouseMode = !Paused && (Roaming || Aiming && !Top)
+        Input.MouseMode = !Paused && (Roaming || !AwaitingChoice && Aiming && !Top)
             ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
     }
 
@@ -154,7 +193,7 @@ public partial class Main : Node3D
             _wasTop = top;
             Placement = OnCloth(GetViewport().GetMousePosition());
         }
-        else if (aim && State == PlayState.Ready)
+        else if (aim && State == PlayState.Ready && !AwaitingChoice)
         {
             _approach = _walker.Eyes.GlobalTransform;
             BeginAim();
@@ -174,6 +213,13 @@ public partial class Main : Node3D
         else if (input.IsActionPressed("rack_tutorial") || input.IsActionPressed("rack_full"))
         {
             Reset(input.IsActionPressed("rack_full"));
+            EnterTable(false, false);
+        }
+        else if (input.IsActionPressed("duel_tutorial") || input.IsActionPressed("duel_full"))
+        {
+            bool full = input.IsActionPressed("duel_full");
+            StartDuel(full ? RulesFormat.NineBall : RulesFormat.Tutorial,
+                full ? MatchSession.DefaultNineBallClock : 0);
             EnterTable(false, false);
         }
     }
@@ -202,8 +248,13 @@ public partial class Main : Node3D
     {
         if (input is InputEventKey { Echo: true }) return;
         if (input.IsActionPressed("pause")) Pause();
-        else if (input.IsActionPressed("reset_rack") && !Roaming) Reset(Table.FullRack);
-        else if (!Roaming && input is InputEventKey { Keycode: Key.F3, Pressed: true }) ShowStats = !ShowStats;
+        else if (input.IsActionPressed("reset_rack") && !Roaming)
+        {
+            if (Session.IsDuel) StartDuel(Session.Rules.Format, Session.Clock.Limit);
+            else Reset(Table.FullRack);
+        }
+        else if (Session.IsPractice && !Roaming && input is InputEventKey { Keycode: Key.F3, Pressed: true })
+            ShowStats = !ShowStats;
         else if (Paused)
         {
             if (input.IsActionPressed("quit_practice")) GetTree().Quit();
@@ -221,9 +272,22 @@ public partial class Main : Node3D
         }
         else if (input.IsActionPressed("rack_tutorial")) Reset(false);
         else if (input.IsActionPressed("rack_full")) Reset(true);
+        else if (input.IsActionPressed("duel_tutorial")) StartDuel(RulesFormat.Tutorial, 0);
+        else if (input.IsActionPressed("duel_full")) StartDuel(RulesFormat.NineBall, MatchSession.DefaultNineBallClock);
         else if (input.IsActionPressed("toggle_view") &&
                  State is not (PlayState.Place or PlayState.Charging or PlayState.Stroke))
             SetTop(!Top);
+        else if (AwaitingChoice)
+        {
+            if (input.IsActionPressed("choice_accept")) ResolveChoice(DecisionAction.AcceptTable);
+            else if (input.IsActionPressed("choice_pass")) ResolveChoice(DecisionAction.PassBack);
+            else if (!_hud.TryHandleChoiceClick(input)) return;
+        }
+        else if (CanDeclarePushOut && input.IsActionPressed("declare_push_out"))
+        {
+            if (Session.Rules.DeclarePushOut())
+                Feedback = $"Push out diumumkan oleh {Session.Rules.NameOf(Session.Rules.ActiveSide)}.";
+        }
         else if (State == PlayState.Place)
         {
             if (input is InputEventMouse position) Placement = OnCloth(position.Position);
@@ -231,7 +295,12 @@ public partial class Main : Node3D
             {
                 State = PlayState.Ready;
                 SetTop(_wasTop);
-                Feedback = "Bola putih siap";
+                if (Session.IsDuel)
+                {
+                    Session.Rules.ClearBallInHand();
+                    Feedback = $"Bola putih siap · Giliran {Session.Rules.NameOf(Session.Rules.ActiveSide)}";
+                }
+                else Feedback = "Bola putih siap";
             }
         }
         else if (input.IsActionPressed("interact") && State == PlayState.Ready) BeginAim();
@@ -277,6 +346,18 @@ public partial class Main : Node3D
             _walker.Walk((float)delta);
             CanInteract = _walker.AtTable();
         }
+        if (Session.IsDuel)
+        {
+            bool clockTicking = Session.Clock.Enabled &&
+                Session.Rules.Phase == TurnPhase.Ready &&
+                State is PlayState.Ready or PlayState.Aim or PlayState.Charging or PlayState.Place;
+            Session.Clock.SetRunning(clockTicking);
+            if (clockTicking && Session.Clock.Advance((float)delta))
+            {
+                HandleTimeout();
+                return;
+            }
+        }
         if (State == PlayState.Aim)
         {
             float axis = Input.GetAxis("move_left", "move_right");
@@ -288,7 +369,8 @@ public partial class Main : Node3D
         {
             _strokeTime += (float)delta;
             if (_strokeTime < StrokeDuration) return;
-            if (!Table.Strike(Direction, Power))
+            float breakBoost = Session.IsDuel && Session.Rules.CurrentShotKind == ShotKind.Break ? 1.22f : 1f;
+            if (!Table.Strike(Direction, Power, breakBoost))
             {
                 State = PlayState.Ready;
                 SetCursor();
@@ -308,10 +390,63 @@ public partial class Main : Node3D
         if (!Table.Moving) EndShot();
     }
 
+    private void HandleTimeout()
+    {
+        if (State is PlayState.Aim or PlayState.Charging)
+        {
+            State = PlayState.Ready;
+            Power = 0;
+        }
+        var verdict = Session.Rules.EvaluateTimeout();
+        ApplyVerdict(verdict);
+    }
+
+    private void ApplyVerdict(RuleVerdict verdict)
+    {
+        Feedback = verdict.Summary;
+        if (verdict.SpotNine) Table.SpotNine();
+        if (verdict.IsFoul) _sound?.Foul();
+        if (verdict.Winner.HasValue)
+        {
+            State = PlayState.Cleared;
+            Session.Clock.SetRunning(false);
+            _sound?.Win();
+        }
+        else if (verdict.NextPhase is TurnPhase.ChooseAfterIllegalBreak or TurnPhase.ChooseAfterPushOut)
+        {
+            State = PlayState.Ready;
+            Session.Clock.SetRunning(false);
+        }
+        else if (verdict.BallInHand)
+        {
+            bool wasPlacing = State == PlayState.Place;
+            Table.LiftWhite();
+            State = PlayState.Place;
+            Session.Clock.ResetTurn(true);
+            if (!Roaming)
+            {
+                if (!wasPlacing) _wasTop = Top;
+                SetTop(true);
+                Placement = OnCloth(GetViewport().GetMousePosition());
+            }
+        }
+        else
+        {
+            State = PlayState.Ready;
+            Session.Clock.ResetTurn(true);
+        }
+        SetCursor();
+    }
+
     private void EndShot()
     {
         _accumulator = 0;
         Power = 0;
+        if (Session.IsDuel)
+        {
+            ApplyVerdict(Session.Rules.EvaluateShot(Table.Last));
+            return;
+        }
         var shot = Table.Last;
         if (Table.Target == 0)
         {

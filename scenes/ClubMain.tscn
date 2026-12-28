@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ClubController.cs" id="1_club"]
+[ext_resource type="PackedScene" path="res://scenes/Walker.tscn" id="2_walker"]
+
+[sub_resource type="Environment" id="ClubIndoor"]
+background_mode = 1
+background_color = Color(0.06, 0.11, 0.13, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1.0, 0.97, 0.92, 1)
+ambient_light_energy = 0.34
+tonemap_mode = 2
+tonemap_exposure = 0.94
+ssao_enabled = true
+ssao_radius = 0.50
+ssao_intensity = 2.2
+
+[node name="ClubMain" type="Node3D"]
+script = ExtResource("1_club")
+
+[node name="World" type="WorldEnvironment" parent="."]
+environment = SubResource("ClubIndoor")
+
+[node name="Walker" parent="." instance=ExtResource("2_walker")]
+position = Vector3(0, 0.001, -10.4)
+rotation = Vector3(0, 3.141593, 0)
+
+[node name="Perspective" type="Camera3D" parent="."]
+fov = 50
+near = 0.05
+
+[node name="Overhead" type="Camera3D" parent="."]
+projection = 1
+size = 1.985
+
+[node name="Showcase" type="Camera3D" parent="."]
+current = true
+fov = 58
+near = 0.05
+
+[node name="UiLayer" type="CanvasLayer" parent="."]

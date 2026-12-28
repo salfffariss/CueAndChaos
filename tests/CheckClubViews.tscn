@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/CheckClubViews.cs" id="1_clubviews"]
+[ext_resource type="PackedScene" path="res://scenes/ClubMain.tscn" id="2_clubmain"]
+
+[node name="CheckClubViews" type="Node"]
+script = ExtResource("1_clubviews")
+
+[node name="ClubMain" parent="." instance=ExtResource("2_clubmain")]

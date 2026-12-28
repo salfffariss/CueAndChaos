@@ -4,8 +4,8 @@ config_version=5
 [application]
 
 config/name="Cue & Chaos"
-config/description="CNC · Latihan biliar di Kafe Klasik"
-run/main_scene="res://scenes/Main.tscn"
+config/description="CNC · Cue & Chaos (3D Indoor Billiard Sabotage)"
+run/main_scene="res://scenes/ClubMain.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [display]
@@ -14,6 +14,10 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
 
 [dotnet]
 
@@ -91,12 +95,33 @@ leave_table={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":70)]
 }
+duel_tutorial={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":51)]
+}
+duel_full={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":52)]
+}
+declare_push_out={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":80)]
+}
+choice_accept={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194309), Object(InputEventKey,"physical_keycode":89)]
+}
+choice_pass={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":4194308), Object(InputEventKey,"physical_keycode":78)]
+}
 
 [layer_names]
 
 3d_physics/layer_1="Room"
 3d_physics/layer_2="Table"
 3d_physics/layer_3="Player"
+3d_physics/layer_4="Interactable"
 
 [rendering]
 

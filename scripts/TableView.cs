@@ -13,6 +13,10 @@ public sealed class TableView
     public float CueLift { get; private set; }
     private readonly Node3D _set;
     private readonly Node3D _cue;
+    private readonly SphereMesh _sphere;
+    private readonly BoxMesh _cube;
+    private readonly ShaderMaterial _whiteNormal;
+    private readonly StandardMaterial3D _whiteHeavy;
     private readonly MeshInstance3D[] _models = new MeshInstance3D[10];
     private readonly MeshInstance3D[] _shadows = new MeshInstance3D[10];
     private readonly MeshInstance3D _ghost;
@@ -25,15 +29,19 @@ public sealed class TableView
         _cue = set.GetNode<Node3D>("Cue");
         var ballShader = GD.Load<Shader>("res://shaders/ball.gdshader");
         var shade = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/shadow.gdshader") };
-        var sphere = new SphereMesh { Radius = TablePhysics.Radius, Height = TablePhysics.Diameter,
+        _sphere = new SphereMesh { Radius = TablePhysics.Radius, Height = TablePhysics.Diameter,
             RadialSegments = 48, Rings = 24 };
+        _cube = new BoxMesh { Size = Vector3.One * TablePhysics.Diameter };
+        _whiteHeavy = new StandardMaterial3D { AlbedoColor = new Color("8c98a4"), Metallic = .72f, Roughness = .28f };
         var disc = new PlaneMesh { Size = new Vector2(.098f, .098f), Material = shade };
+        _whiteNormal = null!;
         for (int i = 0; i < _models.Length; i++)
         {
             var material = new ShaderMaterial { Shader = ballShader };
             material.SetShaderParameter("pigment", Pigments[i]);
             material.SetShaderParameter("number", i);
-            _models[i] = new MeshInstance3D { Name = $"Ball{i}", Mesh = sphere, MaterialOverride = material };
+            if (i == 0) _whiteNormal = material;
+            _models[i] = new MeshInstance3D { Name = $"Ball{i}", Mesh = _sphere, MaterialOverride = material };
             _shadows[i] = new MeshInstance3D { Name = $"Contact{i}", Mesh = disc,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             _set.AddChild(_models[i]);
@@ -41,7 +49,7 @@ public sealed class TableView
         }
         _ghostPaint = new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-        _ghost = new MeshInstance3D { Name = "Placement", Mesh = sphere, MaterialOverride = _ghostPaint,
+        _ghost = new MeshInstance3D { Name = "Placement", Mesh = _sphere, MaterialOverride = _ghostPaint,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         _set.AddChild(_ghost);
     }
@@ -54,6 +62,9 @@ public sealed class TableView
             _ghost.Position = Centre(place);
             _ghostPaint.AlbedoColor = table.CanPlace(place) ? new Color(.46f,1,.68f,.9f) : new Color(1,.2f,.15f,.85f);
         }
+
+        _models[0].Mesh = table.SquareWhite ? _cube : _sphere;
+        _models[0].MaterialOverride = table.HeavyWhite ? _whiteHeavy : _whiteNormal;
 
         foreach (var model in _models) model.Visible = false;
         foreach (var shadow in _shadows) shadow.Visible = false;

@@ -21,6 +21,18 @@ public partial class CheckModels : Node
             Check(set.GetNode<Node3D>("Cue"), new Vector3(-1.47f, -0.016f, -0.016f),
                 new Vector3(1.47f, 0.032f, 0.032f));
             GD.Print("CNC | Impor A-01 A-02 OK");
+
+            CheckPacked("res://assets/models/lampu_gantung.glb", new Vector3(-0.96f, 0, -0.26f), new Vector3(1.92f, 0.90f, 0.52f));
+            CheckPacked("res://assets/models/dispenser_skill.glb", new Vector3(-0.26f, 0, -0.26f), new Vector3(0.52f, 1.18f, 0.52f));
+            CheckPacked("res://assets/models/piala_juara.glb", new Vector3(-0.23f, 0, -0.15f), new Vector3(0.46f, 0.68f, 0.30f));
+            var rivalScene = GD.Load<PackedScene>("res://assets/models/characters/character-female-a.glb");
+            if (rivalScene == null) throw new InvalidOperationException("Model rival E-13 gagal dimuat.");
+            var rival = rivalScene.Instantiate<Node3D>();
+            AddChild(rival);
+            if (rival.FindChildren("*", "MeshInstance3D", true, false).Count == 0)
+                throw new InvalidOperationException("Mesh rival E-13 kosong.");
+            rival.QueueFree();
+            GD.Print("CNC | Impor A-03 A-04 A-05 E-13 OK");
             GetTree().Quit(0);
         }
         catch (Exception error)
@@ -28,6 +40,15 @@ public partial class CheckModels : Node
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private void CheckPacked(string path, Vector3 origin, Vector3 size)
+    {
+        var packed = GD.Load<PackedScene>(path) ?? throw new InvalidOperationException($"Gagal memuat {path}");
+        var inst = packed.Instantiate<Node3D>();
+        AddChild(inst);
+        try { Check(inst, origin, size); }
+        finally { RemoveChild(inst); inst.QueueFree(); }
     }
 
     private static void Check(Node3D root, Vector3 origin, Vector3 size)

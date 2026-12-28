@@ -26,5 +26,5 @@ near = 0.035
 
 [node name="Reach" type="RayCast3D" parent="Head/CameraFPS"]
 target_position = Vector3(0, 0, -3)
-collision_mask = 3
+collision_mask = 11
 collide_with_areas = true

@@ -29,6 +29,8 @@ public sealed class TablePhysics
         internal Vector2 Roll;
         internal Vector2 Travel;
         public Quaternion Spin = Quaternion.Identity;
+        public float Mass = 1f;
+        public float DragScale = 1f;
         public bool InPlay = true;
         public float Falling;
         public Vector2 Pocket;
@@ -45,6 +47,7 @@ public sealed class TablePhysics
         public int Target;
         public int FirstContact;
         public readonly List<int> Potted = new();
+        public readonly List<int> OffTable = new();
         public readonly HashSet<int> RailContacts = new();
         public readonly HashSet<int> CrossedHeadString = new();
         public bool RailAfterContact;
@@ -70,6 +73,8 @@ public sealed class TablePhysics
     public Ball White => Balls[0];
     public bool FullRack { get; private set; }
     public bool Moving { get; private set; }
+    public bool SquareWhite { get; private set; }
+    public bool HeavyWhite => White.Mass > 1.05f;
     public Shot Last { get; private set; } = new();
     public int Shots { get; private set; }
     public int Remaining
@@ -118,6 +123,7 @@ public sealed class TablePhysics
     {
         FullRack = full;
         Moving = false;
+        SquareWhite = false;
         Shots = 0;
         Last = new();
         Balls.Clear();
@@ -147,21 +153,36 @@ public sealed class TablePhysics
         }
     }
 
-    public bool CanPlace(Vector2 point)
+    private bool IsFree(Vector2 point, int ignoreId)
     {
         if (!point.IsFinite() || Mathf.Abs(point.X) > 1.1f - Radius || Mathf.Abs(point.Y) > .55f - Radius)
             return false;
         foreach (var pocket in Pockets)
             if (pocket.DistanceTo(point) < .084f) return false;
         foreach (var other in Balls)
-            if (other.InPlay && other.Id != 0 && point.DistanceTo(other.Position) < Diameter + .0005f)
+            if (other.InPlay && other.Id != ignoreId && point.DistanceTo(other.Position) < Diameter + .0005f)
                 return false;
         return true;
     }
 
-    public bool PlaceWhite(Vector2 point)
+    public bool CanPlace(Vector2 point) => CanPlace(point, false);
+
+    public bool CanPlace(Vector2 point, bool behindHeadString) =>
+        (!behindHeadString || point.X <= -FootSpot) && IsFree(point, 0);
+
+    public void LiftWhite()
     {
-        if (Moving || White.InPlay || !CanPlace(point)) return false;
+        if (Moving) return;
+        White.InPlay = false;
+        White.Falling = 0;
+        White.Velocity = White.Roll = Vector2.Zero;
+    }
+
+    public bool PlaceWhite(Vector2 point) => PlaceWhite(point, false);
+
+    public bool PlaceWhite(Vector2 point, bool behindHeadString)
+    {
+        if (Moving || White.InPlay || !CanPlace(point, behindHeadString)) return false;
         White.Position = point;
         White.InPlay = true;
         White.Falling = 0;
@@ -169,12 +190,99 @@ public sealed class TablePhysics
         return true;
     }
 
-    public bool Strike(Vector2 direction, float power)
+    public bool SpotNine()
+    {
+        if (Moving) return false;
+        var nine = Balls.Find(b => b.Id == 9);
+        if (nine == null) return false;
+        nine.Position = FindSpot(new Vector2(FootSpot, 0), 9);
+        nine.InPlay = true;
+        nine.Falling = 0;
+        nine.Velocity = nine.Roll = Vector2.Zero;
+        return true;
+    }
+
+    private Vector2 FindSpot(Vector2 anchor, int ignoreId)
+    {
+        if (IsFree(anchor, ignoreId)) return anchor;
+        float maxX = 1.1f - Radius - .001f;
+        for (float x = anchor.X + .002f; x <= maxX; x += .002f)
+        {
+            var candidate = new Vector2(x, anchor.Y);
+            if (IsFree(candidate, ignoreId)) return candidate;
+        }
+        float minX = -1.1f + Radius + .001f;
+        for (float x = anchor.X - .002f; x >= minX; x -= .002f)
+        {
+            var candidate = new Vector2(x, anchor.Y);
+            if (IsFree(candidate, ignoreId)) return candidate;
+        }
+        for (float radius = .008f; radius <= .45f; radius += .008f)
+        {
+            for (int step = 0; step < 24; step++)
+            {
+                var candidate = anchor + Vector2.FromAngle(step * Mathf.Tau / 24) * radius;
+                if (IsFree(candidate, ignoreId)) return candidate;
+            }
+        }
+        return anchor;
+    }
+
+    public bool CanActivateSquareWhite()
+    {
+        if (Moving || !White.InPlay) return false;
+        float clearance = Radius * 1.44f;
+        var pos = White.Position;
+        if (Mathf.Abs(pos.X) > 1.1f - clearance || Mathf.Abs(pos.Y) > .55f - clearance)
+            return false;
+        foreach (var other in Balls)
+            if (other.InPlay && other.Id != 0 && pos.DistanceTo(other.Position) < clearance + Radius + .001f)
+                return false;
+        return true;
+    }
+
+    public bool SetSquareWhite(bool enabled)
+    {
+        if (!enabled)
+        {
+            SquareWhite = false;
+            if (!HeavyWhite) White.DragScale = 1f;
+            return true;
+        }
+        if (!CanActivateSquareWhite()) return false;
+        SquareWhite = true;
+        White.DragScale = 2.15f;
+        return true;
+    }
+
+    public void SetHeavyWhite(bool enabled)
+    {
+        if (enabled)
+        {
+            // Raising cue ball mass to 1.82x drops initial speed by ~45% at identical strike power.
+            White.Mass = 1.82f;
+            White.DragScale = 2.40f;
+        }
+        else
+        {
+            White.Mass = 1f;
+            White.DragScale = SquareWhite ? 2.15f : 1f;
+        }
+    }
+
+    public void ClearBallModifiers()
+    {
+        SquareWhite = false;
+        White.Mass = 1f;
+        White.DragScale = 1f;
+    }
+
+    public bool Strike(Vector2 direction, float power, float speedMultiplier = 1f)
     {
         if (Moving || !White.InPlay || Target == 0 || !direction.IsFinite() ||
             direction.IsZeroApprox() || !float.IsFinite(power)) return false;
         float level = Mathf.Clamp(power, 0, 1);
-        float speed = .44f + level * (2.35f + 2.56f * level);
+        float speed = (.44f + level * (2.35f + 2.56f * level)) * Math.Max(.1f, speedMultiplier) / White.Mass;
         White.Velocity = direction.Normalized() * speed;
         White.Roll = Vector2.Zero;
         Shots++;
@@ -184,17 +292,19 @@ public sealed class TablePhysics
         return true;
     }
 
-    private static void Advance(Ball ball)
+    private void Advance(Ball ball)
     {
         float dt = StepTime;
         ball.Travel = Vector2.Zero;
         Vector2 rotation = Vector2.Zero;
+        float slideDecel = SlidingDeceleration * ball.DragScale;
+        float rollDecel = RollingDeceleration * ball.DragScale;
         Vector2 slip = ball.Velocity - ball.Roll;
         if (slip != Vector2.Zero)
         {
             // Kinetic friction acts on the bottom point. I = 2/5 m R², so a change
             // dv at the centre changes Roll by -5/2 dv. Never overshoot zero slip.
-            float slideTime = slip.Length() / (3.5f * SlidingDeceleration);
+            float slideTime = slip.Length() / (3.5f * slideDecel);
             float t = Math.Min(dt, slideTime);
             var v = ball.Velocity;
             var roll = ball.Roll;
@@ -217,9 +327,16 @@ public sealed class TablePhysics
         {
             // The transition to rolling and the final stop can both fall inside a step.
             var v = ball.Velocity;
-            float stopTime = v.Length() / RollingDeceleration;
+            float stopTime = v.Length() / rollDecel;
             float t = Math.Min(dt, stopTime);
             ball.Velocity = ball.Roll = t >= stopTime ? Vector2.Zero : v * (1 - t / stopTime);
+            if (SquareWhite && ball.Id == 0 && ball.Velocity != Vector2.Zero && Last.Steps % 24 == 0)
+            {
+                // Subtle corner-tumble yaw wobble without adding kinetic energy.
+                float wobble = ((Last.Steps / 24) % 2 == 0 ? 1f : -1f) * .045f;
+                ball.Velocity = ball.Velocity.Rotated(wobble);
+                ball.Roll = ball.Roll.Rotated(wobble);
+            }
             Vector2 travel = (v + ball.Velocity) * (.5f * t);
             ball.Travel += travel;
             rotation += travel;
@@ -239,6 +356,8 @@ public sealed class TablePhysics
         if (!Moving) return;
         var whiteStart = White.Position;
         Last.Steps++;
+        var startX = new float[Balls.Count];
+        for (int i = 0; i < Balls.Count; i++) startX[i] = Balls[i].Position.X;
         foreach (var ball in Balls)
         {
             if (!ball.InPlay)
@@ -246,9 +365,9 @@ public sealed class TablePhysics
                 ball.Falling = Math.Max(0, ball.Falling - StepTime);
                 continue;
             }
-            float startX = ball.Position.X;
+            float beforeX = ball.Position.X;
             Advance(ball);
-            if (ball.Id > 0 && startX >= -FootSpot && ball.Position.X < -FootSpot)
+            if (ball.Id > 0 && beforeX >= -FootSpot && ball.Position.X < -FootSpot)
                 Last.CrossedHeadString.Add(ball.Id);
             CheckPocket(ball);
         }
@@ -267,6 +386,12 @@ public sealed class TablePhysics
             }
             if (!collision) break;
         }
+        for (int i = 0; i < Balls.Count; i++)
+        {
+            var ball = Balls[i];
+            if (ball.InPlay && ball.Id > 0 && startX[i] >= -FootSpot && ball.Position.X < -FootSpot)
+                Last.CrossedHeadString.Add(ball.Id);
+        }
         // Sample the centre after contact corrections. Do not count the pocket animation.
         float travel = whiteStart.DistanceTo(White.Position);
         Last.WhiteDistance += travel;
@@ -283,7 +408,7 @@ public sealed class TablePhysics
     {
         var delta = b.Position - a.Position;
         float squared = delta.LengthSquared();
-        if (squared > .08f * .08f) return false;
+        if (squared > .10f * .10f) return false;
         // Compute the normal when the surfaces first touch. The end-of-step normal would
         // turn a fast thin cut into a much weaker, off-axis hit than the guide predicts.
         var travel = a.Travel - b.Travel;
@@ -294,6 +419,9 @@ public sealed class TablePhysics
         float discriminant = projection * projection - travelSq * gap;
         float remainingTime = 0;
         Vector2 normal;
+        float invA = 1f / a.Mass;
+        float invB = 1f / b.Mass;
+        float invSum = invA + invB;
         if (gap >= 0 && projection > 0 && travelSq > 1e-14f && discriminant >= 0)
         {
             float t = gap / (projection + Mathf.Sqrt(discriminant));
@@ -306,17 +434,19 @@ public sealed class TablePhysics
             if (squared >= Diameter * Diameter) return false;
             float length = Mathf.Sqrt(squared);
             normal = length > 1e-7f ? delta / length : Vector2.Right;
-            var correction = normal * ((Diameter - length) * .5f + 0.0000001f);
-            a.Position -= correction;
-            b.Position += correction;
+            float overlap = (Diameter - length) + 0.0000002f;
+            a.Position -= normal * (overlap * (invA / invSum));
+            b.Position += normal * (overlap * (invB / invSum));
         }
         float closing = (a.Velocity - b.Velocity).Dot(normal);
         if (closing <= 0) return false;
-        var impulse = normal * ((1 + Restitution) * .5f * closing);
-        a.Velocity -= impulse;
-        b.Velocity += impulse;
-        a.Position -= impulse * remainingTime;
-        b.Position += impulse * remainingTime;
+        float scalar = (1 + Restitution) * closing / invSum;
+        var dvA = normal * (scalar * invA);
+        var dvB = normal * (scalar * invB);
+        a.Velocity -= dvA;
+        b.Velocity += dvB;
+        a.Position -= dvA * remainingTime;
+        b.Position += dvB * remainingTime;
         a.Travel = b.Travel = Vector2.Zero;
         if (a.Id == 0 && Last.FirstContact == 0) Last.FirstContact = b.Id;
         if (closing > .12f) Impact?.Invoke(Sound.Contact, closing);

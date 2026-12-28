@@ -17,6 +17,11 @@ PALETTE = {
     "Jade": ["154844", 0.36, 0.0],
     "Grip": ["282A30", 0.76, 0.0],
     "Chalk": ["418BBC", 0.91, 0.0],
+    "ShadeGreen": ["105E47", 0.28, 0.05],
+    "BulbGlow": ["FFF0BF", 0.18, 0.0, 2.2],
+    "OrbGlow": ["4AF0D8", 0.14, 0.05, 2.4],
+    "GoldBright": ["F2C14E", 0.22, 0.86],
+    "Obsidian": ["181D24", 0.35, 0.18],
 }
 
 
@@ -132,7 +137,9 @@ def export_model(name, model, expected):
     mats = {}
     for group, (key, tris) in model.items():
         if key not in mats:
-            color, rough, metal = PALETTE[key]
+            spec = PALETTE[key]
+            color, rough, metal = spec[0], spec[1], spec[2]
+            emit = spec[3] if len(spec) > 3 else 0.0
             srgb = [v / 255 for v in bytes.fromhex(color)]
             rgba = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in srgb] + [1.0]
             mat = bpy.data.materials.new(name + "_" + key)
@@ -145,6 +152,11 @@ def export_model(name, model, expected):
             shader.inputs["Base Color"].default_value = rgba
             shader.inputs["Roughness"].default_value = rough
             shader.inputs["Metallic"].default_value = metal
+            if emit > 0.0:
+                if "Emission Color" in shader.inputs:
+                    shader.inputs["Emission Color"].default_value = rgba
+                if "Emission Strength" in shader.inputs:
+                    shader.inputs["Emission Strength"].default_value = emit
             mats[key] = mat
         vertices = {}
         faces = []

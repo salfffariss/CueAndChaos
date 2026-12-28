@@ -13,6 +13,7 @@ public partial class TableHud : Control
     private static readonly Color Ivory = new("fff8e7");
     private static readonly Color Pale = new("bcdbd1");
     private static readonly Color Gold = new("ffcc72");
+    private static readonly Color Alert = new("ff7357");
     private static readonly Color Line = new("54706a");
     private Font _font = null!;
     private Font _bold = null!;
@@ -101,7 +102,8 @@ public partial class TableHud : Control
         var (end, hit) = Table.Trace(Game.Direction);
         var cue = Table.White.Position;
         float length = end.DistanceTo(cue);
-        Color guide = hit != null && hit.Id != Table.Target ? new Color("ffa384") : Ivory;
+        bool freeContact = Game.Session.IsDuel && Game.Session.Rules.CurrentShotKind == ShotKind.PushOut;
+        Color guide = !freeContact && hit != null && hit.Id != Table.Target ? new Color("ffa384") : Ivory;
         var cueScreen = Screen(cue);
         float minDistance = BallRadius(cue) + 2;
         for (float d = .044f; d < length - TablePhysics.Radius; d += .032f)
@@ -153,8 +155,16 @@ public partial class TableHud : Control
         }
         DrawCircle(badge+new Vector2(0,-9),3,Gold,true,-1,true);
         Text("KAFE KLASIK", 84, y+18, 17, Ivory, true);
-        Text(Game.Roaming ? "Jelajah bebas" : Table.FullRack ? "Latihan  /  9-ball" : "Tutorial  /  4 bola",
-            84, y+39, 14, Gold);
+        string subtitle = Game.Roaming
+            ? (Game.Session.IsDuel ? "Jelajah · Duel uji" : "Jelajah bebas")
+            : Game.Session.Mode switch
+            {
+                SessionMode.DuelTutorial => "Duel uji  /  4 bola",
+                SessionMode.DuelNineBall => "Duel uji  /  9-ball",
+                _ => Table.FullRack ? "Latihan  /  9-ball" : "Tutorial  /  4 bola"
+            };
+        Text(subtitle, 84, y+39, 14, Gold);
+        if (Game.Session.IsDuel) TurnBanner();
         if (Game.Roaming) return;
 
         float w = 299;
@@ -171,6 +181,79 @@ public partial class TableHud : Control
         Text(Table.Shots.ToString("00"), x+248, y+35, 19, Ivory, true, true);
     }
 
+    private void TurnBanner()
+    {
+        var rules = Game.Session.Rules;
+        var clock = Game.Session.Clock;
+        const float y = 18;
+        float w = clock.Enabled ? 410 : 326;
+        float x = (W - w) * .5f - 28;
+        Plate(x, y, w, 57, Panel);
+        string turn = rules.Phase switch
+        {
+            TurnPhase.Finished when rules.Winner.HasValue => $"{rules.NameOf(rules.Winner.Value).ToUpperInvariant()} MENANG",
+            TurnPhase.ChooseAfterIllegalBreak => $"PILIHAN {rules.NameOf(rules.ActiveSide).ToUpperInvariant()}",
+            TurnPhase.ChooseAfterPushOut => $"PILIHAN {rules.NameOf(rules.ActiveSide).ToUpperInvariant()}",
+            _ => $"GILIRAN {rules.NameOf(rules.ActiveSide).ToUpperInvariant()}"
+        };
+        string detail = rules.Phase switch
+        {
+            TurnPhase.Finished => "Rack selesai",
+            TurnPhase.ChooseAfterIllegalBreak => "Break gagal syarat 3 bola",
+            TurnPhase.ChooseAfterPushOut => "Setelah push out sah",
+            _ when rules.CurrentShotKind == ShotKind.Break => "Pukulan Break · Kenai 1 dulu",
+            _ when rules.CurrentShotKind == ShotKind.PushOut => "PUSH OUT AKTIF",
+            _ when rules.FoulWarning => "PERINGATAN: 2 FOUL BERUNTUN",
+            _ => $"Foul P1 {rules.ConsecutiveFouls(Side.Player)}/3  ·  P2 {rules.ConsecutiveFouls(Side.Rival)}/3"
+        };
+        Color detailColor = rules.FoulWarning ? Alert : rules.CurrentShotKind == ShotKind.PushOut ? Gold : Pale;
+        Text(turn, x + 16, y + 18, 15, Ivory, true);
+        Text(detail, x + 16, y + 39, 13, detailColor, rules.FoulWarning || rules.CurrentShotKind == ShotKind.PushOut);
+        if (!clock.Enabled) return;
+        float cx = x + w - 82;
+        DrawLine(new(cx, y + 11), new(cx, y + 46), Line);
+        bool blink = clock.InWarning && (Time.GetTicksMsec() / 240 % 2 == 0);
+        Color clockColor = clock.InWarning ? (blink ? Ivory : Alert) : Gold;
+        Text("WAKTU", cx + 41, y + 14, 11, Pale, true, true);
+        Text($"{clock.WholeSeconds} dtk", cx + 41, y + 36, 18, clockColor, true, true);
+    }
+
+    private Rect2 AcceptButton => new(W / 2 - 224, H / 2 + 24, 212, 46);
+    private Rect2 PassButton => new(W / 2 + 12, H / 2 + 24, 212, 46);
+
+    internal bool TryHandleChoiceClick(InputEvent input)
+    {
+        if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click)
+            return false;
+        if (AcceptButton.HasPoint(click.Position)) { Game.ResolveChoice(DecisionAction.AcceptTable); return true; }
+        if (PassButton.HasPoint(click.Position)) { Game.ResolveChoice(DecisionAction.PassBack); return true; }
+        return false;
+    }
+
+    private void ChoicePanel()
+    {
+        var rules = Game.Session.Rules;
+        bool illegalBreak = rules.Phase == TurnPhase.ChooseAfterIllegalBreak;
+        float cx = W / 2, cy = H / 2;
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color("0416178c"));
+        Plate(cx - 256, cy - 102, 512, 198, Panel, 12);
+        string title = illegalBreak
+            ? $"Syarat 3 bola gagal · {rules.NameOf(rules.ActiveSide)}"
+            : $"Push out sah · {rules.NameOf(rules.ActiveSide)}";
+        string body = illegalBreak
+            ? "Terima meja tanpa push out, atau kembalikan ke pemecah (boleh push out)."
+            : "Ambil giliran dari posisi ini, atau kembalikan giliran ke lawan.";
+        Text(title, cx, cy - 64, 20, Gold, true, true);
+        Text(body, cx, cy - 26, 14, Ivory, false, true);
+        var accept = AcceptButton;
+        var pass = PassButton;
+        Plate(accept.Position.X, accept.Position.Y, accept.Size.X, accept.Size.Y, Gold, 6);
+        Text(illegalBreak ? "ENTER · Terima meja" : "ENTER · Ambil giliran",
+            accept.GetCenter().X, accept.GetCenter().Y, 15, Ink, true, true);
+        Plate(pass.Position.X, pass.Position.Y, pass.Size.X, pass.Size.Y, new Color("19403e"), 6);
+        Text("BACKSPACE · Kembalikan", pass.GetCenter().X, pass.GetCenter().Y, 15, Ivory, true, true);
+    }
+
     private void WalkOverlay()
     {
         Header();
@@ -181,13 +264,20 @@ public partial class TableHud : Control
         if (Game.CanInteract)
         {
             DrawArc(centre, 8, 0, Mathf.Tau, 36, Gold, 1.4f, true);
-            string action = Game.State switch
-            {
-                Main.PlayState.Place => "Pasang bola putih",
-                Main.PlayState.Cleared => "Hasil latihan",
-                Main.PlayState.Ready => Table.FullRack ? "Main 9-ball" : "Main tutorial",
-                _ => "Amati pukulan"
-            };
+            string action = Game.AwaitingChoice
+                ? "Pilih keputusan meja"
+                : Game.State switch
+                {
+                    Main.PlayState.Place => "Pasang bola putih",
+                    Main.PlayState.Cleared => Game.Session.IsDuel ? "Hasil duel" : "Hasil latihan",
+                    Main.PlayState.Ready => Game.Session.Mode switch
+                    {
+                        SessionMode.DuelTutorial => "Lanjut duel tutorial",
+                        SessionMode.DuelNineBall => "Lanjut duel 9-ball",
+                        _ => Table.FullRack ? "Main 9-ball" : "Main tutorial"
+                    },
+                    _ => "Amati pukulan"
+                };
             KeyStrip(H - 99, ("E",action), ("TAB","Dari atas"));
         }
         Controls(("WASD","Jalan"),("MOUSE","Lihat"),("SHIFT","Lari"),("SPASI","Lompat"),("ESC","Jeda"));
@@ -215,10 +305,12 @@ public partial class TableHud : Control
 
     private void Message(string label)
     {
-        float w = Width(label,16,true) + 42;
-        float y = Game.ShowStats ? H - 85 : 45;
+        int size = 16;
+        while (size > 11 && Width(label, size, true) + 42 > W - 32) size--;
+        float w = Width(label, size, true) + 42;
+        float y = Game.ShowStats || Game.Session.IsDuel ? H - 88 : 45;
         Plate((W-w)/2,y-21,w,42,Panel);
-        Text(label, W/2,y-1,16,Gold,true,true);
+        Text(label, W/2,y-1,size,Gold,true,true);
     }
 
     private void Charge()
@@ -300,7 +392,7 @@ public partial class TableHud : Control
         Plate(cx-266,cy-165,532,330,Panel,12);
         DrawRect(new(left,cy-130,6,22),Gold);
         DrawRect(new(left+11,cy-130,6,22),Gold);
-        Text(Game.Roaming ? "Jelajah dijeda" : "Latihan dijeda",left+33,cy-120,26,Ivory,true);
+        Text(Game.Roaming ? "Jelajah dijeda" : Game.Session.IsDuel ? "Duel dijeda" : "Latihan dijeda",left+33,cy-120,26,Ivory,true);
         DrawLine(new(left,cy-88),new(right,cy-88),Line);
         Text(Game.Roaming ? "Sensitivitas kamera" : "Sensitivitas bidikan",left,cy-60,19,Ivory,true);
         Text(Game.Roaming ? "Gerak mouse saat menjelajah" : "Gerak mouse di kamera stik dan tombol A / D",left,cy-35,15,Pale);
@@ -331,6 +423,13 @@ public partial class TableHud : Control
             PausePanel();
             return;
         }
+        if (Game.AwaitingChoice)
+        {
+            if (Game.Feedback.Length > 0) Message(Game.Feedback);
+            ChoicePanel();
+            Controls(("ENTER","Ambil / Terima"),("BACKSPACE","Kembalikan"),("TAB",Game.Top ? "Perspektif" : "Dari atas"),("F","Tinggalkan meja"));
+            return;
+        }
         if (Game.Aiming)
         {
             Charge();
@@ -342,25 +441,43 @@ public partial class TableHud : Control
         }
         else if (Game.State == Main.PlayState.Place)
         {
-            Message("Putih masuk");
+            Message(Game.Feedback.Length > 0 ? Game.Feedback : "Putih masuk");
             Controls(("MOUSE","Geser putih"),("KIRI","Pasang saat hijau"),("R","Ulangi"),("F","Tinggalkan meja"));
         }
         else if (Game.State == Main.PlayState.Cleared)
         {
-            Message("Meja bersih");
-            Controls(("R","Latihan lagi"),("1","Tutorial"),("2","9-ball"),("F","Tinggalkan meja"),("ESC","Jeda"));
+            Message(Game.Feedback.Length > 0 ? Game.Feedback : "Meja bersih");
+            if (Game.Session.IsDuel)
+                Controls(("R","Ulangi duel"),("1","Latihan 4"),("2","Latihan 9"),("3","Duel 4"),("4","Duel 9"),("F","Tinggalkan meja"));
+            else
+                Controls(("R","Latihan lagi"),("1","Tutorial"),("2","9-ball"),("3","Duel 4"),("4","Duel 9"),("F","Tinggalkan meja"));
         }
         else if (Game.State == Main.PlayState.Rolling)
         {
-            Controls(("TAB",Game.Top ? "Perspektif" : "Dari atas"),("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("F","Tinggalkan meja"),("ESC","Jeda"));
+            if (Game.Session.IsPractice)
+                Controls(("TAB",Game.Top ? "Perspektif" : "Dari atas"),("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("F","Tinggalkan meja"),("ESC","Jeda"));
+            else
+                Controls(("TAB",Game.Top ? "Perspektif" : "Dari atas"),("F","Tinggalkan meja"),("ESC","Jeda"));
         }
         else
         {
             if (Game.Feedback.Length > 0) Message(Game.Feedback);
-            Controls(("E","Bidik"),("TAB",Game.Top ? "Perspektif" : "Dari atas"),
-                (Table.FullRack ? "1" : "2",Table.FullRack ? "Tutorial" : "9-ball"),
-                Game.CanMeasureOpening ? ("F4",$"Uji {Game.OpeningPower*100:0}%") : ("R","Ulangi"),
-                ("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("F","Tinggalkan meja"),("ESC","Jeda & kontrol"));
+            if (Game.Session.IsDuel)
+            {
+                if (Game.CanDeclarePushOut)
+                    Controls(("E","Bidik"),("P","Push out"),("TAB",Game.Top ? "Perspektif" : "Dari atas"),
+                        ("R","Ulangi"),("1 / 2","Latihan"),("F","Tinggalkan meja"),("ESC","Jeda"));
+                else
+                    Controls(("E","Bidik"),("TAB",Game.Top ? "Perspektif" : "Dari atas"),
+                        ("R","Ulangi"),("1 / 2","Latihan"),("3 / 4","Duel"),("F","Tinggalkan meja"),("ESC","Jeda"));
+            }
+            else
+            {
+                Controls(("E","Bidik"),("TAB",Game.Top ? "Perspektif" : "Dari atas"),
+                    (Table.FullRack ? "1" : "2",Table.FullRack ? "Tutorial" : "9-ball"),
+                    Game.CanMeasureOpening ? ("F4",$"Uji {Game.OpeningPower*100:0}%") : ("R","Ulangi"),
+                    ("F3",Game.ShowStats ? "Tutup data" : "Ukur"),("F","Tinggalkan meja"),("ESC","Jeda & kontrol"));
+            }
         }
     }
 }

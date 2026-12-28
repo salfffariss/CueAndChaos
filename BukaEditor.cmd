@@ -22,7 +22,7 @@ if /i "%~1"=="--play" (
     start "" "%EDITOR%" --path "%~dp0."
     exit /b
 )
-for %%T in (CheckModels CheckPhysics MeasureRoll CheckPlay CheckWalk) do (
+for %%T in (CheckModels CheckPhysics CheckPhysicsAudit MeasureRoll CheckRules CheckPlay CheckDuel CheckWalk CheckClub) do (
     "%GODOT_EXE%" --headless --path "%~dp0." --fixed-fps 60 --quit-after 2800 res://tests/%%T.tscn
     if errorlevel 1 exit /b 1
 )

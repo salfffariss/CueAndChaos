@@ -44,7 +44,7 @@ jobs:
           curl -fsSL --retry 3 "$base/blender-5.2.4.sha256" | grep -F "$pkg.tar.xz" | sha256sum -c -
           tar -xf "$pkg.tar.xz"
           cd "$GITHUB_WORKSPACE"
-          for name in meja_biliar stik_cue; do
+          for name in meja_biliar stik_cue lampu_gantung dispenser_skill piala_juara; do
             "$RUNNER_TEMP/$pkg/blender" --background --factory-startup --threads 2 --python-exit-code 1 --python "assets_py/$name.py" -- --blend
             test -s "assets_py/$name.blend"
             test -s "assets/models/$name.glb"
@@ -86,21 +86,26 @@ jobs:
             if grep -q 'ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
             "$GODOT_EXE" --headless --path . res://tests/CheckModels.tscn --quit-after 90 2>&1 | tee "$RUNNER_TEMP/cek.log"
             grep -F 'CNC | Impor A-01 A-02 OK' "$RUNNER_TEMP/cek.log"
+            grep -F 'CNC | Impor A-03 A-04 A-05 E-13 OK' "$RUNNER_TEMP/cek.log"
           done
           "$GODOT_EXE" --headless --path . --quit-after 10 2>&1 | tee "$RUNNER_TEMP/main.log"
           grep -F 'CNC | Main siap | C#' "$RUNNER_TEMP/main.log"
           if grep -q 'ERROR:' "$RUNNER_TEMP/main.log"; then exit 1; fi
 
-      - name: Uji jelajah, fisika dan kontrol meja
+      - name: Uji jelajah, fisika, aturan 9-ball, kontrol meja dan klub penuh
         run: |
-          for scene in CheckPhysics MeasureRoll CheckPlay CheckWalk; do
+          for scene in CheckPhysics CheckPhysicsAudit MeasureRoll CheckRules CheckPlay CheckDuel CheckWalk CheckClub; do
             "$GODOT_EXE" --headless --path . --fixed-fps 60 --quit-after 2800 "res://tests/$scene.tscn" 2>&1 | tee "$RUNNER_TEMP/$scene.log"
             if grep -E 'ERROR:|instances were leaked' "$RUNNER_TEMP/$scene.log"; then exit 1; fi
           done
           grep -F 'CNC | Fisika OK' "$RUNNER_TEMP/CheckPhysics.log"
+          grep -F 'CNC | Audit Fisika OK' "$RUNNER_TEMP/CheckPhysicsAudit.log"
           grep -F 'CNC | Pengukuran OK' "$RUNNER_TEMP/MeasureRoll.log"
+          grep -F 'CNC | Aturan 9-ball OK' "$RUNNER_TEMP/CheckRules.log"
           grep -F 'CNC | Kontrol OK' "$RUNNER_TEMP/CheckPlay.log"
+          grep -F 'CNC | Duel 2 pihak OK' "$RUNNER_TEMP/CheckDuel.log"
           grep -F 'CNC | Jelajah OK' "$RUNNER_TEMP/CheckWalk.log"
+          grep -F 'CNC | Klub Penuh OK' "$RUNNER_TEMP/CheckClub.log"
 
       - name: Periksa kamera jelajah dan kedua kamera meja di Godot
         run: |
