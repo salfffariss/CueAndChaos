@@ -5,6 +5,7 @@ import stik_cue as cue
 import lampu_gantung as lamp
 import dispenser_skill as dispenser
 import piala_juara as trophy
+import karakter_rival as rival
 from geometri import validate
 
 
@@ -27,11 +28,13 @@ def main():
     lampu = lamp.build()
     disp = dispenser.build()
     piala = trophy.build()
+    karakter = rival.build()
     validate(meja, [2.50, 1.40, 0.85])
     validate(stik, [1.47, 0.032, 0.032])
     validate(lampu, [lamp.WIDTH, lamp.DEPTH, lamp.HEIGHT])
     validate(disp, [dispenser.WIDTH, dispenser.DEPTH, dispenser.HEIGHT])
     validate(piala, [trophy.WIDTH, trophy.DEPTH, trophy.HEIGHT])
+    validate(karakter, [rival.WIDTH, 0.274, rival.HEIGHT])
     assert len(meja["Bantalan"][1]) == 6 * 28
     assert len(meja["Penanda"][1]) == 18 * 12
     assert len(meja["Kaki"][1]) == 4 * (2 * 14 + 11 * 32)
@@ -48,7 +51,7 @@ def main():
                         if max(v[2] for v in tri) >= 0.60)
             assert clear > radius, (x, y, clear)
             print(f"Pocket {x:+.3f}, {y:+.3f} m | radius kosong {clear:.4f} m")
-    print("Geometri A-01 sampai A-05 lulus pemeriksaan.")
+    print("Geometri A-01 sampai A-06 lulus pemeriksaan.")
 
 
 if __name__ == "__main__":

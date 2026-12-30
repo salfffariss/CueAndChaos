@@ -44,7 +44,7 @@ jobs:
           curl -fsSL --retry 3 "$base/blender-5.2.4.sha256" | grep -F "$pkg.tar.xz" | sha256sum -c -
           tar -xf "$pkg.tar.xz"
           cd "$GITHUB_WORKSPACE"
-          for name in meja_biliar stik_cue lampu_gantung dispenser_skill piala_juara; do
+          for name in meja_biliar stik_cue lampu_gantung dispenser_skill piala_juara karakter_rival; do
             "$RUNNER_TEMP/$pkg/blender" --background --factory-startup --threads 2 --python-exit-code 1 --python "assets_py/$name.py" -- --blend
             test -s "assets_py/$name.blend"
             test -s "assets/models/$name.glb"
@@ -86,7 +86,7 @@ jobs:
             if grep -q 'ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
             "$GODOT_EXE" --headless --path . res://tests/CheckModels.tscn --quit-after 90 2>&1 | tee "$RUNNER_TEMP/cek.log"
             grep -F 'CNC | Impor A-01 A-02 OK' "$RUNNER_TEMP/cek.log"
-            grep -F 'CNC | Impor A-03 A-04 A-05 E-13 OK' "$RUNNER_TEMP/cek.log"
+            grep -F 'CNC | Impor A-03 A-04 A-05 A-06 OK' "$RUNNER_TEMP/cek.log"
           done
           "$GODOT_EXE" --headless --path . --quit-after 10 2>&1 | tee "$RUNNER_TEMP/main.log"
           grep -F 'CNC | Main siap | C#' "$RUNNER_TEMP/main.log"

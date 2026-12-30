@@ -390,13 +390,28 @@ public partial class ClubHud : Control
         }
         float r = BallR(end);
         var ghost = Screen(end);
-        DrawArc(ghost, r, 0, Mathf.Tau, 48, guide, 1.65f, true);
-        if (hit != null)
+        if (hit == null)
         {
-            var dir = (hit.Position - end).Normalized();
-            var tip = hit.Position + dir * .157f;
-            if (Mathf.Abs(tip.X) < 1.11f && Mathf.Abs(tip.Y) < .56f)
-                DrawLine(Screen(hit.Position), Screen(tip), Gold, 2, true);
+            DrawArc(ghost, r, 0, Mathf.Tau, 48, guide, 1.65f, true);
+            return;
+        }
+        var hitPos = Screen(hit.Position);
+        float hitRadius = BallR(hit.Position);
+        Vector2 previous = ghost + Vector2.Right * r;
+        for (int i = 1; i <= 48; i++)
+        {
+            Vector2 next = ghost + Vector2.FromAngle(i * Mathf.Tau / 48) * r;
+            if (next.DistanceTo(hitPos) >= hitRadius && previous.DistanceTo(hitPos) >= hitRadius)
+                DrawLine(previous, next, guide, 1.65f, true);
+            previous = next;
+        }
+        var dir = (hit.Position - end).Normalized();
+        var tip = hit.Position + dir * .157f;
+        if (Mathf.Abs(tip.X) < 1.11f && Mathf.Abs(tip.Y) < .56f)
+        {
+            var finish = Screen(tip);
+            if (finish.DistanceTo(hitPos) > hitRadius + 3)
+                DrawLine(hitPos + hitPos.DirectionTo(finish) * (hitRadius + 2), finish, Gold, 2, true);
         }
     }
 
@@ -404,14 +419,32 @@ public partial class ClubHud : Control
     {
         var table = room.Table;
         var cam = Club.Camera;
+        Vector2 Screen(Vector2 pt) => cam.UnprojectPosition(room.WorldCentre(pt));
+        float BallR(Vector2 pt)
+        {
+            var w = room.WorldCentre(pt);
+            return cam.UnprojectPosition(w + cam.GlobalBasis.X * TablePhysics.Radius).DistanceTo(cam.UnprojectPosition(w));
+        }
         foreach (var b in table.Balls)
         {
             if (!b.InPlay || b.Id == 0 || b.Velocity.Length() > .25f) continue;
             var world = room.WorldCentre(b.Position);
             if (cam.IsPositionBehind(world)) continue;
-            var p = cam.UnprojectPosition(world);
-            float r = cam.UnprojectPosition(world + cam.GlobalBasis.X * TablePhysics.Radius).DistanceTo(p);
+            var p = Screen(b.Position);
+            float r = BallR(b.Position);
             if (r < 5 || p.X < 0 || p.X >= W || p.Y < 0 || p.Y >= H) continue;
+            // Hide back-row numbers occluded by closer balls in low camera angles (matches TableHud).
+            bool hidden = false;
+            foreach (var near in table.Balls)
+            {
+                if (near == b || !near.InPlay) continue;
+                var nearWorld = room.WorldCentre(near.Position);
+                if (cam.IsPositionBehind(nearWorld)) continue;
+                if (cam.GlobalPosition.DistanceSquaredTo(nearWorld) >= cam.GlobalPosition.DistanceSquaredTo(world)) continue;
+                if (Screen(near.Position).DistanceTo(p) < BallR(near.Position) + r * .42f)
+                { hidden = true; break; }
+            }
+            if (hidden) continue;
             int fontSize = Mathf.Clamp(Mathf.RoundToInt(r * 1.06f), 8, 22);
             DrawCircle(p, Math.Min(15f, Math.Max(r * .56f, fontSize * .58f)), Ivory, true, -1, true);
             Text(b.Id.ToString(), p.X, p.Y, fontSize, Ink, true, true);

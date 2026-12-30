@@ -181,9 +181,9 @@ public sealed class ClubBuilding
         // Lobby floor (11.2 x 7.0 m, Z in [-13.5, -6.5]) and Corridor floor (5.2 x 22.5 m, Z in [-6.5, 16.0]).
         SolidBox(hub, "LobbyFloor", new Vector3(0, -0.08f, -10.0f), new Vector3(11.4f, 0.16f, 7.2f), tileMat);
         SolidBox(hub, "CorridorFloor", new Vector3(0, -0.08f, 4.75f), new Vector3(5.4f, 0.16f, 22.8f), tileMat);
-        // Subtle corridor runner rug guiding players south.
-        Box(hub, new Vector3(0, 0.004f, 4.6f), new Vector3(1.85f, 0.008f, 21.4f), runnerMat, false);
-        Box(hub, new Vector3(0, 0.005f, 4.6f), new Vector3(1.96f, 0.006f, 21.5f), brassMat, false);
+        // Subtle corridor runner rug guiding players south (distinct heights prevent Z-fighting!).
+        Box(hub, new Vector3(0, 0.003f, 4.6f), new Vector3(1.98f, 0.006f, 21.52f), brassMat, false);
+        Box(hub, new Vector3(0, 0.009f, 4.6f), new Vector3(1.84f, 0.006f, 21.38f), runnerMat, false);
 
         // Ceilings.
         SolidBox(hub, "LobbyCeiling", new Vector3(0, CeilingY + 0.06f, -10.0f), new Vector3(11.4f, 0.12f, 7.2f), ceilingMat);
@@ -404,7 +404,7 @@ public sealed class ClubBuilding
             for (int gz = -4; gz <= 3; gz++)
             {
                 if ((gx + gz) % 2 != 0) continue;
-                Box(roomNode, new Vector3(gx + 0.5f, 0.003f, gz + 0.5f), new Vector3(0.98f, 0.006f, 0.98f), darkTile, false);
+                Box(roomNode, new Vector3(gx + 0.5f, 0.004f, gz + 0.5f), new Vector3(0.98f, 0.008f, 0.98f), darkTile, false);
             }
         }
 
@@ -509,7 +509,7 @@ public sealed class ClubBuilding
         var swInteract = BuildLightSwitch(roomNode, id, swPos, spot, key, spotEnergy, key.LightEnergy);
         Switches.Add(swInteract);
 
-        // Rival avatar (E-13 + E-15) positioned per GDD Gambar 5: West in P1 & P2, East in P3!
+        // Rival avatar (A-06 karakter_rival.glb, 1.76 m) positioned per GDD Gambar 5: West in P1 & P2, East in P3!
         var rival = new RivalAvatar { Name = $"Rival_{code}" };
         roomNode.AddChild(rival);
         Vector3 rivalIdle = id == RoomId.P3 ? new Vector3(2.45f, 0, 0) : new Vector3(-2.45f, 0, 0);
@@ -519,7 +519,13 @@ public sealed class ClubBuilding
             AiTier.Intermediate => "Rival · Menengah",
             _ => "Juara Bertahan · VIP"
         };
-        rival.Setup(rivalIdle, rivalLabel);
+        Color vestColor = id switch
+        {
+            RoomId.P1 => new Color("155449"), // Emerald retro cafe waistcoat
+            RoomId.P2 => new Color("7c2330"), // Burgundy tournament waistcoat
+            _ => new Color("1a1822")          // Midnight VIP tuxedo vest
+        };
+        rival.Setup(rivalIdle, rivalLabel, vestColor);
 
         var duelRoom = new BilliardRoom(
             id, code, title, surface, tier, format, clockLimit, dispenserCooldown,
@@ -556,9 +562,8 @@ public sealed class ClubBuilding
         SolidBox(hall, "EastWall", new Vector3(5.56f, CeilingY / 2, 0), new Vector3(0.14f, CeilingY, 9.2f), darkWall);
 
         // Golden carpet runner from PE doorway (-5.5, 0) straight to the Championship Podium (0, 0).
-        Box(hall, new Vector3(-2.6f, 0.005f, 0), new Vector3(5.4f, 0.01f, 1.8f), Paint("8f1e35", 0f, 0.90f), false);
-        Box(hall, new Vector3(-2.6f, 0.007f, -0.92f), new Vector3(5.4f, 0.01f, 0.07f), goldMat, false);
-        Box(hall, new Vector3(-2.6f, 0.007f, +0.92f), new Vector3(5.4f, 0.01f, 0.07f), goldMat, false);
+        Box(hall, new Vector3(-2.6f, 0.003f, 0), new Vector3(5.48f, 0.006f, 1.96f), goldMat, false);
+        Box(hall, new Vector3(-2.6f, 0.009f, 0), new Vector3(5.36f, 0.006f, 1.80f), Paint("8f1e35", 0f, 0.90f), false);
 
         // Four decorative golden gallery columns guiding sightline to the trophy.
         foreach (float px in new[] { -2.4f, 2.4f })

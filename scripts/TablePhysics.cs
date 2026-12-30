@@ -75,6 +75,7 @@ public sealed class TablePhysics
     public bool Moving { get; private set; }
     public bool SquareWhite { get; private set; }
     public bool HeavyWhite => White.Mass > 1.05f;
+    private float _squareTumble;
     public Shot Last { get; private set; } = new();
     public int Shots { get; private set; }
     public int Remaining
@@ -124,6 +125,7 @@ public sealed class TablePhysics
         FullRack = full;
         Moving = false;
         SquareWhite = false;
+        _squareTumble = 0;
         Shots = 0;
         Last = new();
         Balls.Clear();
@@ -246,12 +248,15 @@ public sealed class TablePhysics
         if (!enabled)
         {
             SquareWhite = false;
+            _squareTumble = 0;
             if (!HeavyWhite) White.DragScale = 1f;
             return true;
         }
         if (!CanActivateSquareWhite()) return false;
         SquareWhite = true;
+        _squareTumble = 0;
         White.DragScale = 2.15f;
+        White.Spin = SnapCubeFlat(White.Spin, 1f);
         return true;
     }
 
@@ -285,6 +290,7 @@ public sealed class TablePhysics
         float speed = (.44f + level * (2.35f + 2.56f * level)) * Math.Max(.1f, speedMultiplier) / White.Mass;
         White.Velocity = direction.Normalized() * speed;
         White.Roll = Vector2.Zero;
+        _squareTumble = 0;
         Shots++;
         Last = new Shot { Target = Target, InitialSpeed = speed };
         Moving = true;
@@ -292,11 +298,92 @@ public sealed class TablePhysics
         return true;
     }
 
+    private static float CubeChaos(int step, Vector2 pos, float minRad, float maxRad)
+    {
+        unchecked
+        {
+            int h = step * 73856093 ^ (int)(pos.X * 10000) * 19349663 ^ (int)(pos.Y * 10000) * 83492791;
+            int sign = (h & 1) == 0 ? 1 : -1;
+            float unit = ((h >> 1) & 0x3FF) / 1023f;
+            return sign * Mathf.Lerp(minRad, maxRad, unit);
+        }
+    }
+
+    private static Quaternion SnapCubeFlat(Quaternion spin, float weight)
+    {
+        var basis = new Basis(spin);
+        Vector3 best = basis.Y;
+        float bestDot = basis.Y.Y;
+        foreach (var candidate in new[] { basis.X, -basis.X, -basis.Y, basis.Z, -basis.Z })
+        {
+            if (candidate.Y > bestDot) { bestDot = candidate.Y; best = candidate; }
+        }
+        if (bestDot > .9999f) return spin;
+        var axis = best.Cross(Vector3.Up);
+        if (axis.LengthSquared() < 1e-8f) axis = Vector3.Right;
+        float angle = Mathf.Acos(Mathf.Clamp(bestDot, -1f, 1f));
+        var target = (new Quaternion(axis.Normalized(), angle) * spin).Normalized();
+        return spin.Slerp(target, Mathf.Clamp(weight, 0f, 1f)).Normalized();
+    }
+
     private void Advance(Ball ball)
     {
         float dt = StepTime;
         ball.Travel = Vector2.Zero;
         Vector2 rotation = Vector2.Zero;
+
+        // Distinct cube physics: tumbles clumsily with sharp edge-slap deflections at speed,
+        // then snaps flat onto a face and skids abruptly to a stop once below tipping speed.
+        if (SquareWhite && ball.Id == 0)
+        {
+            float speed = ball.Velocity.Length();
+            if (speed > 0.78f)
+            {
+                float decel = SlidingDeceleration * 1.05f;
+                float nextSpeed = Math.Max(0f, speed - decel * dt);
+                var v = ball.Velocity;
+                ball.Velocity = nextSpeed > 0f ? v * (nextSpeed / speed) : Vector2.Zero;
+                ball.Roll = Vector2.Zero;
+                ball.Travel = (v + ball.Velocity) * (.5f * dt);
+                ball.Position += ball.Travel;
+                float stepDist = ball.Travel.Length();
+                if (stepDist > 0f)
+                {
+                    var axis = new Vector3(ball.Travel.Y, 0, -ball.Travel.X) / stepDist;
+                    ball.Spin = (new Quaternion(axis, stepDist / Radius * 1.15f) * ball.Spin).Normalized();
+                    _squareTumble += stepDist;
+                    if (_squareTumble >= 0.068f)
+                    {
+                        _squareTumble -= 0.068f;
+                        float kick = CubeChaos(Last.Steps, ball.Position, 0.21f, 0.37f);
+                        ball.Velocity = ball.Velocity.Rotated(kick) * 0.92f;
+                        ball.Roll = Vector2.Zero;
+                        ball.Spin = (new Quaternion(Vector3.Up, kick * 0.9f) * ball.Spin).Normalized();
+                        Impact?.Invoke(Sound.Cushion, Math.Min(.42f, nextSpeed * .16f));
+                    }
+                }
+            }
+            else if (speed > 0f)
+            {
+                // Below edge-tipping speed: cube drops flat on one face and skids rapidly to a halt.
+                float skidDecel = SlidingDeceleration * 3.4f;
+                float stopTime = speed / skidDecel;
+                float t = Math.Min(dt, stopTime);
+                var v = ball.Velocity;
+                ball.Velocity = t >= stopTime ? Vector2.Zero : v * (1f - t / stopTime);
+                ball.Roll = Vector2.Zero;
+                ball.Travel = (v + ball.Velocity) * (.5f * t);
+                ball.Position += ball.Travel;
+                ball.Spin = SnapCubeFlat(ball.Spin, t >= stopTime ? 1f : 0.24f);
+            }
+            else
+            {
+                ball.Roll = Vector2.Zero;
+                ball.Spin = SnapCubeFlat(ball.Spin, 1f);
+            }
+            return;
+        }
+
         float slideDecel = SlidingDeceleration * ball.DragScale;
         float rollDecel = RollingDeceleration * ball.DragScale;
         Vector2 slip = ball.Velocity - ball.Roll;
@@ -330,13 +417,6 @@ public sealed class TablePhysics
             float stopTime = v.Length() / rollDecel;
             float t = Math.Min(dt, stopTime);
             ball.Velocity = ball.Roll = t >= stopTime ? Vector2.Zero : v * (1 - t / stopTime);
-            if (SquareWhite && ball.Id == 0 && ball.Velocity != Vector2.Zero && Last.Steps % 24 == 0)
-            {
-                // Subtle corner-tumble yaw wobble without adding kinetic energy.
-                float wobble = ((Last.Steps / 24) % 2 == 0 ? 1f : -1f) * .045f;
-                ball.Velocity = ball.Velocity.Rotated(wobble);
-                ball.Roll = ball.Roll.Rotated(wobble);
-            }
             Vector2 travel = (v + ball.Velocity) * (.5f * t);
             ball.Travel += travel;
             rotation += travel;
@@ -445,6 +525,12 @@ public sealed class TablePhysics
         var dvB = normal * (scalar * invB);
         a.Velocity -= dvA;
         b.Velocity += dvB;
+        if (SquareWhite && a.Id == 0 && a.Velocity.LengthSquared() > .01f)
+        {
+            float deflect = CubeChaos(Last.Steps + 17, a.Position, 0.14f, 0.28f);
+            a.Velocity = a.Velocity.Rotated(deflect) * 0.90f;
+            a.Roll *= 0.6f;
+        }
         a.Position -= dvA * remainingTime;
         b.Position += dvB * remainingTime;
         a.Travel = b.Travel = Vector2.Zero;
@@ -465,10 +551,23 @@ public sealed class TablePhysics
             ball.Position = closest + normal * (Radius + 0.000001f);
             float approach = -ball.Velocity.Dot(normal);
             if (approach <= 0) continue;
-            ball.Velocity += normal * ((1 + CushionBounce) * approach);
-            // Stun approximation perpendicular to the cushion. The next slide
-            // leaves a rolling ball with 5/7 * .70 = .50 of its incident normal speed.
-            ball.Roll -= normal * ball.Roll.Dot(normal);
+            float bounce = SquareWhite && ball.Id == 0 ? 0.45f : CushionBounce;
+            ball.Velocity += normal * ((1 + bounce) * approach);
+            if (SquareWhite && ball.Id == 0)
+            {
+                // Cube corner hits deflect unpredictably off cushions while losing extra energy.
+                float kick = CubeChaos(Last.Steps + 31, ball.Position, 0.26f, 0.44f);
+                var rotated = ball.Velocity.Rotated(kick);
+                if (rotated.Dot(normal) <= 0.05f) rotated = ball.Velocity.Rotated(-kick);
+                ball.Velocity = rotated * 0.92f;
+                ball.Roll = Vector2.Zero;
+            }
+            else
+            {
+                // Stun approximation perpendicular to the cushion. The next slide
+                // leaves a rolling ball with 5/7 * .70 = .50 of its incident normal speed.
+                ball.Roll -= normal * ball.Roll.Dot(normal);
+            }
             ball.Travel = Vector2.Zero;
             Last.RailContacts.Add(ball.Id);
             if (Last.FirstContact > 0) Last.RailAfterContact = true;

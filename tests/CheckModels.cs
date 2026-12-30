@@ -25,14 +25,8 @@ public partial class CheckModels : Node
             CheckPacked("res://assets/models/lampu_gantung.glb", new Vector3(-0.96f, 0, -0.26f), new Vector3(1.92f, 0.90f, 0.52f));
             CheckPacked("res://assets/models/dispenser_skill.glb", new Vector3(-0.26f, 0, -0.26f), new Vector3(0.52f, 1.18f, 0.52f));
             CheckPacked("res://assets/models/piala_juara.glb", new Vector3(-0.23f, 0, -0.15f), new Vector3(0.46f, 0.68f, 0.30f));
-            var rivalScene = GD.Load<PackedScene>("res://assets/models/characters/character-female-a.glb");
-            if (rivalScene == null) throw new InvalidOperationException("Model rival E-13 gagal dimuat.");
-            var rival = rivalScene.Instantiate<Node3D>();
-            AddChild(rival);
-            if (rival.FindChildren("*", "MeshInstance3D", true, false).Count == 0)
-                throw new InvalidOperationException("Mesh rival E-13 kosong.");
-            rival.QueueFree();
-            GD.Print("CNC | Impor A-03 A-04 A-05 E-13 OK");
+            CheckPacked("res://assets/models/karakter_rival.glb", new Vector3(-0.26f, 0, -0.15f), new Vector3(0.52f, 1.76f, 0.274f));
+            GD.Print("CNC | Impor A-03 A-04 A-05 A-06 OK");
             GetTree().Quit(0);
         }
         catch (Exception error)

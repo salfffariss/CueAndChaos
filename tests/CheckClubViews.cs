@@ -74,6 +74,15 @@ public partial class CheckClubViews : Node
             club._Process(0.45);
             await Capture(folder, "club-fog.png");
 
+            // Aiming at 9-ball diamond rack in P2 with Square Cue Ball active -> verify crisp ivory cube & non-overlapping numbers!
+            club.LeaveTable();
+            p2.ResetDuel(42);
+            p2.Table.SetSquareWhite(true);
+            club.Player.Teleport(p2.TableOrigin + new Vector3(-2.0f, 0.001f, 0.0f), -Mathf.Pi / 2, -0.25f);
+            club.EnterTable(p2, false, true);
+            club._Process(0.45);
+            await Capture(folder, "club-square-rack.png");
+
             GD.Print("CNC | Visual Klub OK");
             GetTree().Quit(0);
         }

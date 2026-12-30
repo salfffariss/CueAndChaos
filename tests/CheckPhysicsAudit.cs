@@ -168,17 +168,21 @@ public partial class CheckPhysicsAudit : Node
         Check(!t.CanActivateSquareWhite() && !t.SetSquareWhite(true) && t.Balls[1].Position == beforeBall,
             "Bola Kotak dekat bola lain harus ditunda tanpa menggeser");
 
-        // Activate in open space -> rolls slower & wobbles without adding energy, then restores cleanly.
+        // Activate in open space -> tumbles clumsily with strong yaw deviation, skids abruptly flat to a halt without energy gain!
         t.Reset(false);
         t.Balls.RemoveRange(2, 3);
         t.Balls[1].Position = new Vector2(-.92f, -.38f);
         Check(t.SetSquareWhite(true) && t.SquareWhite, "Aktivasi Bola Kotak di ruang bebas");
         Check(t.Strike(Vector2.Right, .55f), "Strike bola kotak");
         SettleAndVerifyEnergy(t);
-        Check(Mathf.Abs(t.White.Position.Y) > .001f, "Bola Kotak menunjukkan deviasi gerak tidak rata");
+        var cubeBasis = new Basis(t.White.Spin);
+        float settledHalfH = TablePhysics.Radius * (Mathf.Abs(cubeBasis.X.Y) + Mathf.Abs(cubeBasis.Y.Y) + Mathf.Abs(cubeBasis.Z.Y));
+        Check(Mathf.Abs(t.White.Position.Y) > .015f, $"Bola Kotak harus membelok nyata: Y={t.White.Position.Y:F4}");
+        Check(t.Last.WhiteDistance < 2.1, $"Bola Kotak harus berhenti jauh lebih cepat daripada bola bundar: d={t.Last.WhiteDistance:F2}");
+        Check(Mathf.Abs(settledHalfH - TablePhysics.Radius) < .002f, $"Kubus harus mendarat rata pada sisinya: halfH={settledHalfH:F4}");
         t.ClearBallModifiers();
         Check(!t.SquareWhite, "Pemulihan Bola Kotak");
-        GD.Print(FormattableString.Invariant($"CNC | Audit Fisika OK | HeavyDrop={dropPct:F1}%, Cut30°, Oblique45°, SquareClearance, Momentum"));
+        GD.Print(FormattableString.Invariant($"CNC | Audit Fisika OK | HeavyDrop={dropPct:F1}%, Cut30°, Oblique45°, SquareCube(d={t.Last.WhiteDistance:F2}m,dy={t.White.Position.Y:F3}m), Momentum"));
     }
 
     public override void _Ready()

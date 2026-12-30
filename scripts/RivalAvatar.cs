@@ -3,27 +3,29 @@ using System;
 
 namespace CueAndChaos;
 
-// Displays and navigates the rival character (E-13 character-female-a.glb + E-15 colormap.png)
-// around the room's billiard table without ever clipping through the table.
+// Displays and navigates the tall retro-styled human rival (A-06 karakter_rival.glb, 1.76 m)
+// around the room's billiard table with per-room waistcoat styling and smooth walk motion.
 public partial class RivalAvatar : Node3D
 {
     private const float Speed = 2.6f;
-    private const float TableHalfX = 1.62f;
-    private const float TableHalfZ = 1.12f;
+    private const float TableHalfX = 1.66f;
+    private const float TableHalfZ = 1.16f;
 
     private NavigationAgent3D _agent = null!;
     private Node3D _model = null!;
-    private AnimationPlayer? _anim;
-    private string? _idleAnim;
-    private string? _walkAnim;
+    private MeshInstance3D? _leftLeg;
+    private MeshInstance3D? _rightLeg;
+    private MeshInstance3D? _leftArm;
+    private MeshInstance3D? _rightArm;
     private Vector3 _idleLocal;
     private Vector3 _targetLocal;
     private Vector3 _lookLocal;
-    private float _bobTime;
+    private float _walkPhase;
+    private float _idlePhase;
 
     public bool AtDestination => Position.DistanceTo(_targetLocal) < .10f;
 
-    public void Setup(Vector3 idleLocal, string label)
+    public void Setup(Vector3 idleLocal, string label, Color? vestColor = null)
     {
         _idleLocal = idleLocal;
         _targetLocal = idleLocal;
@@ -35,39 +37,36 @@ public partial class RivalAvatar : Node3D
             Name = "NavAgent",
             PathDesiredDistance = 0.15f,
             TargetDesiredDistance = 0.12f,
-            Radius = 0.32f
+            Radius = 0.34f
         };
         AddChild(_agent);
 
-        var packed = GD.Load<PackedScene>("res://assets/models/characters/character-female-a.glb");
+        var packed = GD.Load<PackedScene>("res://assets/models/karakter_rival.glb");
         if (packed != null)
         {
             _model = packed.Instantiate<Node3D>();
-            _model.Name = "CharacterModel";
-            // Proportional scale beside the 0.85m billiard table.
-            _model.Scale = Vector3.One * 1.48f;
+            _model.Name = "RivalModel";
+            // Blender +Y front exports as -Z in glTF; rotate 180 deg so front aligns with +Z facing direction.
+            _model.Rotation = new Vector3(0, Mathf.Pi, 0);
             AddChild(_model);
-            foreach (var node in _model.FindChildren("*", "AnimationPlayer", true, false))
+
+            foreach (var child in _model.FindChildren("*", "MeshInstance3D", true, false))
             {
-                if (node is not AnimationPlayer ap) continue;
-                _anim = ap;
-                foreach (string name in ap.GetAnimationList())
+                if (child is not MeshInstance3D mesh) continue;
+                string name = mesh.Name.ToString();
+                if (name == "Rompi" && vestColor.HasValue)
                 {
-                    if (_idleAnim == null && name.Contains("idle", StringComparison.OrdinalIgnoreCase)) _idleAnim = name;
-                    if (_walkAnim == null && name.Contains("walk", StringComparison.OrdinalIgnoreCase)) _walkAnim = name;
+                    mesh.MaterialOverride = new StandardMaterial3D
+                    {
+                        AlbedoColor = vestColor.Value,
+                        Roughness = 0.52f,
+                        Metallic = 0.08f
+                    };
                 }
-                if (_idleAnim != null)
-                {
-                    var clip = ap.GetAnimation(_idleAnim);
-                    if (clip != null) clip.LoopMode = Animation.LoopModeEnum.Linear;
-                    ap.Play(_idleAnim);
-                }
-                if (_walkAnim != null)
-                {
-                    var clip = ap.GetAnimation(_walkAnim);
-                    if (clip != null) clip.LoopMode = Animation.LoopModeEnum.Linear;
-                }
-                break;
+                else if (name == "KakiKiri") _leftLeg = mesh;
+                else if (name == "KakiKanan") _rightLeg = mesh;
+                else if (name == "LenganKiri") _leftArm = mesh;
+                else if (name == "LenganKanan") _rightArm = mesh;
             }
         }
         else
@@ -75,22 +74,28 @@ public partial class RivalAvatar : Node3D
             _model = new Node3D { Name = "FallbackRival" };
             var mesh = new MeshInstance3D
             {
-                Mesh = new CapsuleMesh { Radius = .24f, Height = 1.62f },
-                Position = new Vector3(0, .81f, 0),
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("c94c4c") }
+                Mesh = new CapsuleMesh { Radius = .22f, Height = 1.76f },
+                Position = new Vector3(0, .88f, 0),
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = vestColor ?? new Color("154844") }
             };
             _model.AddChild(mesh);
             AddChild(_model);
         }
 
+        // Face toward the table immediately on spawn.
+        var initialDir = _lookLocal - Position;
+        initialDir.Y = 0;
+        if (initialDir.LengthSquared() > .001f)
+            Rotation = new Vector3(0, Mathf.Atan2(initialDir.X, initialDir.Z), 0);
+
         AddChild(new Label3D
         {
             Name = "RivalTag",
             Text = label,
-            Position = new Vector3(0, 1.56f, 0),
+            Position = new Vector3(0, 1.94f, 0),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            FontSize = 42,
-            PixelSize = 0.0023f,
+            FontSize = 44,
+            PixelSize = 0.0024f,
             Modulate = new Color("ffe4a8"),
             OutlineSize = 6
         });
@@ -98,7 +103,7 @@ public partial class RivalAvatar : Node3D
 
     public void MoveToShot(Vector2 whitePos, Vector2 shotDir)
     {
-        var back = whitePos - shotDir.Normalized() * .85f;
+        var back = whitePos - shotDir.Normalized() * .88f;
         _targetLocal = ClampOutsideTable(new Vector3(back.X, 0, back.Y));
         _lookLocal = new Vector3(whitePos.X, 0, whitePos.Y);
         _agent.TargetPosition = ToGlobal(_targetLocal);
@@ -122,20 +127,26 @@ public partial class RivalAvatar : Node3D
             var dir = toWay / dist;
             float move = Math.Min(dist, Speed * dt);
             Position += dir * move;
-            if (_anim != null && _walkAnim != null && _anim.CurrentAnimation != _walkAnim)
-                _anim.Play(_walkAnim);
-            else if (_anim == null)
-            {
-                _bobTime += dt * 9f;
-                _model.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(_bobTime)) * .032f, 0);
-            }
+            _walkPhase += dt * 9.5f;
+            float stride = Mathf.Sin(_walkPhase);
+            _model.Position = new Vector3(0, Mathf.Abs(stride) * .028f, 0);
+            _model.Rotation = new Vector3(0.03f, Mathf.Pi, stride * 0.025f);
+            if (_leftLeg != null) _leftLeg.Position = new Vector3(0, 0, stride * 0.06f);
+            if (_rightLeg != null) _rightLeg.Position = new Vector3(0, 0, -stride * 0.06f);
+            if (_leftArm != null) _leftArm.Position = new Vector3(0, 0, -stride * 0.045f);
+            if (_rightArm != null) _rightArm.Position = new Vector3(0, 0, stride * 0.045f);
             FaceDirection(dir, dt);
         }
         else
         {
-            if (_anim != null && _idleAnim != null && _anim.CurrentAnimation != _idleAnim)
-                _anim.Play(_idleAnim);
-            _model.Position = _model.Position.Lerp(Vector3.Zero, Math.Min(1f, dt * 10f));
+            _idlePhase += dt * 2.2f;
+            float breathe = Mathf.Sin(_idlePhase) * .006f;
+            _model.Position = _model.Position.Lerp(new Vector3(0, breathe, 0), Math.Min(1f, dt * 8f));
+            _model.Rotation = _model.Rotation.Lerp(new Vector3(0, Mathf.Pi, 0), Math.Min(1f, dt * 8f));
+            if (_leftLeg != null) _leftLeg.Position = _leftLeg.Position.Lerp(Vector3.Zero, Math.Min(1f, dt * 10f));
+            if (_rightLeg != null) _rightLeg.Position = _rightLeg.Position.Lerp(Vector3.Zero, Math.Min(1f, dt * 10f));
+            if (_leftArm != null) _leftArm.Position = _leftArm.Position.Lerp(Vector3.Zero, Math.Min(1f, dt * 10f));
+            if (_rightArm != null) _rightArm.Position = _rightArm.Position.Lerp(Vector3.Zero, Math.Min(1f, dt * 10f));
             var face = _lookLocal - Position;
             face.Y = 0;
             if (face.LengthSquared() > .001f) FaceDirection(face.Normalized(), dt);
@@ -166,7 +177,6 @@ public partial class RivalAvatar : Node3D
 
     private static Vector3 SteerAroundTable(Vector3 from, Vector3 to)
     {
-        // If segment crosses the billiard table footprint, route around the nearer corner.
         bool crossesX = Math.Sign(from.X) != Math.Sign(to.X) && Mathf.Abs(from.Z) < TableHalfZ && Mathf.Abs(to.Z) < TableHalfZ;
         bool crossesZ = Math.Sign(from.Z) != Math.Sign(to.Z) && Mathf.Abs(from.X) < TableHalfX && Mathf.Abs(to.X) < TableHalfX;
         if (!crossesX && !crossesZ) return to;

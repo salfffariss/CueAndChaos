@@ -16,6 +16,7 @@ public sealed class TableView
     private readonly SphereMesh _sphere;
     private readonly BoxMesh _cube;
     private readonly ShaderMaterial _whiteNormal;
+    private readonly StandardMaterial3D _whiteSquare;
     private readonly StandardMaterial3D _whiteHeavy;
     private readonly MeshInstance3D[] _models = new MeshInstance3D[10];
     private readonly MeshInstance3D[] _shadows = new MeshInstance3D[10];
@@ -32,6 +33,7 @@ public sealed class TableView
         _sphere = new SphereMesh { Radius = TablePhysics.Radius, Height = TablePhysics.Diameter,
             RadialSegments = 48, Rings = 24 };
         _cube = new BoxMesh { Size = Vector3.One * TablePhysics.Diameter };
+        _whiteSquare = new StandardMaterial3D { AlbedoColor = new Color("fff6e0"), Metallic = .04f, Roughness = .24f };
         _whiteHeavy = new StandardMaterial3D { AlbedoColor = new Color("8c98a4"), Metallic = .72f, Roughness = .28f };
         var disc = new PlaneMesh { Size = new Vector2(.098f, .098f), Material = shade };
         _whiteNormal = null!;
@@ -64,7 +66,7 @@ public sealed class TableView
         }
 
         _models[0].Mesh = table.SquareWhite ? _cube : _sphere;
-        _models[0].MaterialOverride = table.HeavyWhite ? _whiteHeavy : _whiteNormal;
+        _models[0].MaterialOverride = table.HeavyWhite ? _whiteHeavy : table.SquareWhite ? _whiteSquare : _whiteNormal;
 
         foreach (var model in _models) model.Visible = false;
         foreach (var shadow in _shadows) shadow.Visible = false;
@@ -76,6 +78,13 @@ public sealed class TableView
             var position = Centre(b.Position);
             if (b.InPlay)
             {
+                if (b.Id == 0 && table.SquareWhite)
+                {
+                    // Support height of a rotated cube so its lowest corner touches the felt without clipping!
+                    var basis = new Basis(b.Spin);
+                    float halfH = TablePhysics.Radius * (Mathf.Abs(basis.X.Y) + Mathf.Abs(basis.Y.Y) + Mathf.Abs(basis.Z.Y));
+                    position.Y = TablePhysics.Bed + halfH;
+                }
                 var shadow = _shadows[b.Id];
                 shadow.Visible = true;
                 shadow.Position = new Vector3(position.X, TablePhysics.Bed + .00038f, position.Z);
